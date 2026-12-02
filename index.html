@@ -1,0 +1,2746 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <title>Барометр состояния</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #0e0d13;
+      --bg-soft: #17151e;
+      --card: #1c1926;
+      --card-2: #221e2e;
+      --line: #2e2940;
+      --gold: #d9b46a;
+      --gold-soft: #e7cd93;
+      --gold-dim: rgba(217, 180, 106, 0.14);
+      --text: #f2eee6;
+      --text-dim: #a49db4;
+      --text-mute: #726c82;
+      --radius: 20px;
+      --shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; padding: 0; background: var(--bg); }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: var(--text);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+      background:
+        radial-gradient(1200px 500px at 50% -10%, rgba(217,180,106,0.10), transparent 60%),
+        var(--bg);
+    }
+    .wrap { max-width: 480px; margin: 0 auto; padding: 22px 16px 40px; }
+
+    /* header */
+    .brand { text-align: center; margin: 6px 0 22px; }
+    .brand .kicker {
+      font-size: 12px; letter-spacing: 2.5px; text-transform: uppercase;
+      color: var(--gold); font-weight: 600;
+    }
+    .brand h1 {
+      font-size: 26px; margin: 6px 0 4px; font-weight: 700; letter-spacing: 0.3px;
+    }
+    .brand p { margin: 0; color: var(--text-dim); font-size: 14px; }
+
+    /* cards */
+    .card {
+      background: linear-gradient(180deg, var(--card-2), var(--card));
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
+    }
+    .card.glow { border-color: rgba(217,180,106,0.35); }
+    .label {
+      font-size: 12px; letter-spacing: 1.6px; text-transform: uppercase;
+      color: var(--gold); font-weight: 600; margin-bottom: 10px;
+    }
+
+    /* streak */
+    .streak { display: flex; align-items: center; gap: 14px; }
+    .streak .flame {
+      width: 54px; height: 54px; flex: 0 0 54px; border-radius: 16px;
+      display: grid; place-items: center; font-size: 26px;
+      background: var(--gold-dim); border: 1px solid rgba(217,180,106,0.3);
+    }
+    .streak .txt strong { font-size: 17px; }
+    .streak .txt span { display: block; color: var(--text-dim); font-size: 13px; }
+
+    /* buttons */
+    .btn {
+      width: 100%; border: none; cursor: pointer; font-family: inherit;
+      border-radius: 16px; padding: 16px; font-size: 16px; font-weight: 600;
+      transition: transform .12s ease, filter .12s ease;
+    }
+    .btn:active { transform: scale(0.985); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--gold-soft), var(--gold));
+      color: #241c0a; box-shadow: 0 8px 24px rgba(217,180,106,0.28);
+    }
+    .btn-ghost {
+      background: transparent; color: var(--gold);
+      border: 1px solid rgba(217,180,106,0.4);
+    }
+    .btn-soft { background: var(--card-2); color: var(--text); border: 1px solid var(--line); }
+    .btn + .btn { margin-top: 10px; }
+
+    .q-title { font-size: 18px; font-weight: 700; margin: 2px 0 4px; }
+    .q-sub { color: var(--text-dim); font-size: 14px; margin: 0 0 16px; }
+
+    /* chips grid */
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .chip {
+      background: var(--card-2); border: 1px solid var(--line);
+      border-radius: 14px; padding: 14px 12px; cursor: pointer;
+      display: flex; align-items: center; gap: 10px; font-size: 15px;
+      color: var(--text); transition: border-color .12s, background .12s, transform .1s;
+    }
+    .chip:active { transform: scale(0.97); }
+    .chip.sel { border-color: var(--gold); background: var(--gold-dim); }
+    .chip .em { font-size: 20px; }
+
+    /* week mini */
+    .week-mini { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .week-mini .n { font-size: 30px; font-weight: 700; color: var(--gold-soft); line-height: 1; }
+    .week-mini .n span { font-size: 13px; color: var(--text-dim); font-weight: 400; display: block; margin-top: 4px; }
+    .dots { display: flex; gap: 6px; }
+    .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--line); }
+    .dot.on { background: var(--gold); }
+
+    /* offers */
+    .card.compact { padding: 12px 16px; }
+    .card.compact .label { margin-bottom: 6px; }
+    .offers-toggle {
+      cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 0; user-select: none;
+    }
+    .chev { color: var(--gold); font-size: 12px; transition: transform .2s ease; }
+    .chev.open { transform: rotate(90deg); }
+    .offers-wrap { display: none; margin-top: 12px; }
+    .offers-wrap.open { display: block; }
+    .offer { border-top: 1px solid var(--line); padding: 8px 0 2px; }
+    .offer:first-of-type { border-top: none; padding-top: 0; }
+    .offer h4 { margin: 0 0 2px; font-size: 12.5px; }
+    .offer p { margin: 0 0 4px; color: var(--text-dim); font-size: 11px; line-height: 1.3; }
+    .offer a {
+      display: inline-flex; align-items: center; gap: 5px;
+      color: var(--gold); text-decoration: none; font-weight: 600; font-size: 11.5px;
+    }
+
+    /* practice / result */
+    .practice-emo { font-size: 44px; text-align: center; margin: 6px 0 10px; }
+    .practice-title { font-size: 19px; font-weight: 700; text-align: center; margin: 0 0 12px; }
+    .practice-text { color: var(--text); font-size: 15.5px; }
+    .res-block { margin-top: 16px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,0.08); }
+    .res-h { font-size: 11.5px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gold-soft); margin-bottom: 8px; }
+    .res-breath .practice-text { font-style: italic; }
+    .res-aff-text { color: var(--gold-soft); font-size: 16.5px; font-weight: 600; line-height: 1.5; }
+
+    /* summary */
+    .stat-row { display: flex; gap: 12px; margin-bottom: 14px; }
+    .stat {
+      flex: 1; background: var(--card-2); border: 1px solid var(--line);
+      border-radius: 14px; padding: 14px; text-align: center;
+    }
+    .stat .big { font-size: 24px; }
+    .stat .cap { font-size: 12px; color: var(--text-mute); margin-top: 4px; }
+    .stat .val { font-size: 15px; font-weight: 600; margin-top: 2px; }
+    .hot {
+      background: var(--gold-dim); border: 1px solid rgba(217,180,106,0.4);
+      border-radius: 16px; padding: 16px; margin-bottom: 14px;
+    }
+    .hot .cap { font-size: 12px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--gold); font-weight: 600; }
+    .hot .theme { font-size: 20px; font-weight: 700; margin: 6px 0 2px; }
+    .block-h { font-size: 13px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--gold); font-weight: 600; margin: 18px 0 6px; }
+    .razbor-lock { text-align: center; padding: 22px 10px 6px; }
+    .razbor-lock .lock-emo { font-size: 34px; margin-bottom: 8px; opacity: .85; }
+    .razbor-lock .lock-title { font-size: 16px; font-weight: 700; color: var(--gold-soft); margin-bottom: 6px; }
+    .razbor-lock .lock-text { font-size: 14px; color: var(--text-dim); }
+    .hint-card { text-align: center; padding: 30px 20px; }
+    .hint-mark { font-size: 34px; margin-bottom: 14px; }
+    .hint-text { font-size: 19px; line-height: 1.5; color: var(--gold-soft); font-style: italic; }
+    .hint-source { margin-top: 14px; font-size: 13px; color: var(--text-dim); letter-spacing: 0.4px; }
+    .disc-head { display: flex; align-items: center; justify-content: space-between; }
+    .disc-count { font-size: 15px; font-weight: 700; color: var(--gold-soft); }
+    .habit { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); cursor: pointer; user-select: none; }
+    .habit:first-child { border-top: none; }
+    .habit .h-em { font-size: 20px; width: 26px; text-align: center; }
+    .habit .h-label { flex: 1; font-size: 14.5px; line-height: 1.35; }
+    .habit .h-box { width: 26px; height: 26px; flex: 0 0 26px; border-radius: 8px; border: 1.5px solid var(--line); display: grid; place-items: center; color: transparent; font-size: 15px; transition: all .12s ease; }
+    .habit.done .h-box { background: linear-gradient(135deg, var(--gold-soft), var(--gold)); border-color: var(--gold); color: #241c0a; }
+    .habit.done .h-label { color: var(--text-dim); }
+    .habit .h-why { display: block; font-size: 12px; color: var(--text-mute); margin-top: 3px; line-height: 1.3; }
+    .disc-streak { font-size: 14px; color: var(--gold-soft); font-weight: 600; }
+    .disc-praise { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--gold-dim); border: 1px solid rgba(217,180,106,0.4); color: var(--gold-soft); font-size: 14px; text-align: center; }
+    .prayer-card { padding: 26px 22px; text-align: center; }
+    .prayer-mark { font-size: 30px; margin-bottom: 12px; }
+    .prayer-title { font-size: 20px; font-weight: 700; color: var(--gold-soft); margin-bottom: 16px; letter-spacing: 0.3px; }
+    .prayer-text { font-size: 16px; line-height: 1.7; color: var(--text); font-style: italic; text-align: left; }
+    .prayer-text p { margin: 0 0 14px; }
+    .prayer-text p:last-child { margin-bottom: 0; color: var(--gold-soft); }
+    .prayer-text .prayer-div { text-align: center; color: var(--gold-soft); opacity: 0.55; font-size: 18px; letter-spacing: 4px; margin: 22px 0; font-style: normal; }
+    .word-card { text-align: center; padding: 30px 22px; }
+    .word-mark { font-size: 26px; margin-bottom: 14px; }
+    .word-prompt { font-size: 17px; line-height: 1.5; color: var(--text); margin-bottom: 18px; }
+    .word-input { width: 100%; box-sizing: border-box; background: rgba(255,255,255,0.05); border: 1px solid rgba(217,180,106,0.35); border-radius: 12px; color: var(--gold-soft); font-size: 20px; font-weight: 700; text-align: center; padding: 14px 12px; margin-bottom: 12px; outline: none; font-family: inherit; }
+    .word-input::placeholder { color: var(--text-dim); font-weight: 400; }
+    .word-note-input { width: 100%; box-sizing: border-box; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; color: var(--text); font-size: 15px; line-height: 1.5; padding: 12px; margin-bottom: 16px; outline: none; resize: none; font-family: inherit; }
+    .word-note-input::placeholder { color: var(--text-dim); }
+    .word-saved { margin-top: 12px; color: var(--gold-soft); font-size: 14px; }
+    .ww-empty { color: var(--text-dim); font-size: 14px; line-height: 1.5; padding: 4px 2px; }
+    .ww-list { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+    .ww-row { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 10px; background: rgba(255,255,255,0.03); }
+    .ww-day { color: var(--text-dim); font-size: 12px; width: 26px; flex: none; letter-spacing: 1px; }
+    .ww-word { color: var(--text); font-size: 15px; }
+    .ww-today { background: var(--gold-dim); border: 1px solid rgba(217,180,106,0.35); }
+    .ww-today .ww-word { color: var(--gold-soft); font-weight: 600; }
+    .aff { font-size: 16px; font-style: italic; color: var(--gold-soft); }
+
+    /* views */
+    .view { display: none; animation: fade .25s ease; }
+    .view.active { display: block; }
+    @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+    .top-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+    .back {
+      background: var(--card); border: 1px solid var(--line); color: var(--text);
+      width: 40px; height: 40px; border-radius: 12px; cursor: pointer; font-size: 18px;
+    }
+    .top-bar h2 { font-size: 18px; margin: 0; }
+
+    /* notice */
+    .notice {
+      background: rgba(217,180,106,0.10); border: 1px solid rgba(217,180,106,0.3);
+      color: var(--gold-soft); font-size: 12.5px; border-radius: 12px;
+      padding: 10px 12px; margin-bottom: 14px; text-align: center;
+    }
+    .hidden { display: none !important; }
+    .foot { text-align: center; color: var(--text-mute); font-size: 12px; margin-top: 18px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="brand">
+      <div class="kicker">Барометр состояния · Тест</div>
+      <h1 id="appTitle">Барометр состояния</h1>
+      <p id="appSub">Загляни внутрь за 30 секунд</p>
+    </div>
+
+    <div id="notice" role="status" class="notice hidden"></div>
+
+    <!-- ============ HOME ============ -->
+    <div id="view-home" class="view active">
+      <!-- 1. приветствие + серия -->
+      <div class="card glow">
+        <div class="streak">
+          <div class="flame">🔥</div>
+          <div class="txt">
+            <strong id="greetLine">Привет!</strong>
+            <span id="streakLine">Отмечаешься 6 дней подряд</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- слово дня -->
+      <div class="card">
+        <div class="label">Слово дня</div>
+        <div class="q-title" id="wordHomeTitle" style="margin-bottom:12px">Твоё слово на сегодня</div>
+        <button class="btn btn-ghost" onclick="openWord()">✍️ Написать слово дня</button>
+      </div>
+
+      <!-- 2. вопрос дня + главное действие -->
+      <div class="card">
+        <div class="label">Вопрос дня</div>
+        <div class="q-title" id="todayQ">Из какого состояния ты сегодня?</div>
+        <p class="q-sub" id="todayHint">Отметь состояние и тему — получишь практику под них.</p>
+        <button class="btn btn-primary" onclick="startMark()">Отметить состояние</button>
+      </div>
+
+      <!-- 4. моя неделя -->
+      <div class="card">
+        <div class="label">Моя неделя</div>
+        <div class="week-mini">
+          <div class="n"><span style="font-size:30px;color:var(--gold-soft)" id="weekCount">6</span><span>дней отмечено</span></div>
+          <div class="dots" id="weekDots"></div>
+        </div>
+        <button class="btn btn-ghost" style="margin-top:14px" onclick="openDaySummary()">Итог дня</button>
+        <button class="btn btn-ghost" onclick="openWeekSummary()">Итог недели</button>
+      </div>
+
+      <!-- дисциплина -->
+      <div class="card">
+        <div class="label">Дисциплина</div>
+        <div class="q-title" style="margin-bottom:4px">Опора против тревоги</div>
+        <p class="q-sub" id="discHome" style="margin-bottom:14px">Отметь простые действия дня — ритм успокаивает нервную систему.</p>
+        <button class="btn btn-ghost" onclick="openDiscipline()">Открыть трекер</button>
+      </div>
+
+      <!-- доп. опция: подсказка от пространства -->
+      <div class="card">
+        <div class="label">Подсказка</div>
+        <div class="q-title" style="margin-bottom:12px">Послание от пространства</div>
+        <button class="btn btn-ghost" onclick="showHint()">✨ Вытянуть подсказку</button>
+      </div>
+
+      <!-- 5. продолжить путь -->
+      <div class="card compact">
+        <div class="label offers-toggle" onclick="toggleOffers()">
+          <span>Продолжить путь</span>
+          <span id="offersChevron" class="chev">▸</span>
+        </div>
+        <div id="offers" class="offers-wrap"></div>
+      </div>
+
+      <div class="foot" id="authorFoot"></div>
+    </div>
+
+    <!-- ============ MARK: STATE ============ -->
+    <div id="view-state" class="view">
+      <div class="top-bar">
+        <button class="back" onclick="go('home')">‹</button>
+        <h2>Что ты сейчас чувствуешь?</h2>
+      </div>
+      <div class="card">
+        <p class="q-sub">Выбери состояние, которое ближе всего прямо сейчас.</p>
+        <div class="grid" id="stateGrid"></div>
+      </div>
+    </div>
+
+    <!-- ============ MARK: THEME ============ -->
+    <div id="view-theme" class="view">
+      <div class="top-bar">
+        <button class="back" onclick="go('state')">‹</button>
+        <h2>Где сейчас напряжение?</h2>
+      </div>
+      <div class="card">
+        <p class="q-sub">Выбери тему, к которой это состояние относится больше всего.</p>
+        <div class="grid" id="themeGrid"></div>
+      </div>
+      <button class="btn btn-primary" id="confirmMark" disabled onclick="finishMark()" style="opacity:.5">Получить практику</button>
+    </div>
+
+    <!-- ============ RESULT (practice) ============ -->
+    <div id="view-result" class="view">
+      <div class="top-bar">
+        <button class="back" onclick="go('home')">‹</button>
+        <h2>Твоя практика</h2>
+      </div>
+      <div class="card glow">
+        <div class="practice-emo" id="resEmo">🌿</div>
+        <div class="practice-title" id="resTitle"></div>
+        <p class="practice-text" id="resText"></p>
+        <div class="res-block res-breath">
+          <div class="res-h">🫁 Дыхание<span id="resBreathName" style="opacity:.6;font-weight:400"></span></div>
+          <div class="practice-text" id="resBreath"></div>
+        </div>
+        <div class="res-block res-aff">
+          <div class="res-h">Аффирмация</div>
+          <div class="res-aff-text" id="resAff"></div>
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="openDaySummary()">Посмотреть итог дня</button>
+      <button class="btn btn-soft" onclick="go('home')">На главный экран</button>
+    </div>
+
+    <!-- ============ DAY SUMMARY ============ -->
+    <div id="view-day" class="view">
+      <div class="top-bar">
+        <button class="back" onclick="go('home')">‹</button>
+        <h2>Итог дня</h2>
+      </div>
+      <div class="card">
+        <div class="label">Сегодня</div>
+        <div id="daySummary" class="practice-text"></div>
+        <div id="dayLock" class="razbor-lock hidden">
+          <div class="lock-emo">🌙</div>
+          <div class="lock-title">Итог дня откроется вечером</div>
+          <div class="lock-text" id="dayLockText"></div>
+        </div>
+      </div>
+
+      <div class="card glow hidden" id="dayRitualCard">
+        <div class="label">Настройка на ночь · отпускание</div>
+        <div class="practice-text" id="dayRitual"></div>
+        <button class="btn btn-ghost" style="margin-top:14px" onclick="openPrayer('evening')">🌙 Читать вечернюю молитву</button>
+      </div>
+
+      <button class="btn btn-ghost" onclick="openWeekSummary()">Открыть итог недели</button>
+      <button class="btn btn-soft" onclick="go('home')">На главный экран</button>
+    </div>
+
+    <!-- ============ WEEK SUMMARY ============ -->
+    <div id="view-week" class="view">
+      <div class="top-bar">
+        <button class="back" onclick="go('home')">‹</button>
+        <h2>Итог недели</h2>
+      </div>
+
+      <div class="card">
+        <div class="label">Твоя неделя</div>
+        <div class="stat-row">
+          <div class="stat">
+            <div class="big" id="domEmo">🌿</div>
+            <div class="val" id="domState">—</div>
+            <div class="cap">чаще всего</div>
+          </div>
+          <div class="stat">
+            <div class="big" id="cntBig">6</div>
+            <div class="val">отметок</div>
+            <div class="cap">за неделю</div>
+          </div>
+        </div>
+
+        <div id="razborBlock">
+          <div class="hot">
+            <div class="cap">Больше всего напряжения</div>
+            <div class="theme" id="hotTheme">💰 Деньги</div>
+            <div style="color:var(--text-dim);font-size:13.5px" id="hotHint">Эта тема забирала у тебя больше всего сил.</div>
+          </div>
+
+          <div class="block-h">Аффирмация</div>
+          <div class="aff" id="hotAff"></div>
+
+          <div class="block-h">Что важно увидеть</div>
+          <div class="practice-text" id="hotInsight"></div>
+
+          <div class="block-h">Практика</div>
+          <div class="practice-text" id="hotPractice"></div>
+
+          <div class="block-h">Упражнение</div>
+          <div class="practice-text" id="hotExercise"></div>
+        </div>
+
+        <div id="razborLock" class="razbor-lock hidden">
+          <div class="lock-emo">🔒</div>
+          <div class="lock-title">Разбор недели откроется позже</div>
+          <div class="lock-text" id="razborLockText"></div>
+        </div>
+      </div>
+
+      <div class="card glow hidden" id="themeOfferCard">
+        <div class="label">Тебе может помочь</div>
+        <div id="themeOfferBody"></div>
+      </div>
+
+      <div class="card">
+        <div class="label">Слова недели</div>
+        <p class="q-sub" style="margin:0 0 10px">С чем ты шла эти семь дней.</p>
+        <div id="weekWords" class="ww-list"></div>
+      </div>
+
+      <button class="btn btn-primary" onclick="go('home')">Хорошо, вернуться</button>
+    </div>
+    <!-- /week -->
+
+    <!-- ============ HINT ============ -->
+    <div id="view-hint" class="view">
+      <div class="top-bar">
+        <button class="back" onclick="go('home')">‹</button>
+        <h2>Подсказка от пространства</h2>
+      </div>
+      <div class="card glow hint-card">
+        <div class="hint-mark">✨</div>
+        <div class="hint-text" id="hintText"></div>
+        <div class="hint-source" id="hintSource"></div>
+      </div>
+      <button class="btn btn-primary" onclick="showHint()">Ещё подсказка</button>
+      <button class="btn btn-soft" onclick="go('home')">На главный экран</button>
+    </div>
+
+    <!-- ============ DISCIPLINE ============ -->
+    <div id="view-discipline" class="view">
+      <div class="top-bar">
+        <button class="back" onclick="go('home')">‹</button>
+        <h2>Дисциплина</h2>
+      </div>
+      <div class="card">
+        <p class="q-sub" id="discIntro" style="margin:0 0 12px"></p>
+        <div class="disc-streak" id="discStreak"></div>
+      </div>
+      <div class="card glow">
+        <div class="label">Утренний ритуал</div>
+        <div class="q-title" style="margin-bottom:4px">🙏 Молитва после пробуждения</div>
+        <p class="q-sub" style="margin-bottom:14px">С неё начинается день — настрой на доверие вместо тревоги.</p>
+        <button class="btn btn-ghost" onclick="openPrayer('morning')">Читать молитву</button>
+      </div>
+      <div class="card">
+        <div class="label">Вечерний ритуал</div>
+        <div class="q-title" style="margin-bottom:4px">🌙 Молитва на завершение дня</div>
+        <p class="q-sub" style="margin-bottom:14px">Отпустить прожитое и восстановиться перед сном.</p>
+        <button class="btn btn-ghost" onclick="openPrayer('evening')">Читать молитву</button>
+      </div>
+      <div class="card">
+        <div class="disc-head">
+          <div class="label" style="margin:0">Сегодня</div>
+          <div class="disc-count" id="discCount">0 / 0</div>
+        </div>
+        <div class="dots" id="discWeek" style="margin:12px 0 4px"></div>
+        <div id="habitList" style="margin-top:8px"></div>
+        <div class="disc-praise hidden" id="discPraise"></div>
+      </div>
+      <button class="btn btn-soft" onclick="go('home')">На главный экран</button>
+    </div>
+
+    <!-- ============ PRAYER ============ -->
+    <div id="view-prayer" class="view">
+      <div class="top-bar">
+        <button class="back" onclick="go('discipline')">‹</button>
+        <h2 id="prayerHead">Молитва</h2>
+      </div>
+      <div class="card glow prayer-card">
+        <div class="prayer-mark" id="prayerMark">🙏</div>
+        <div class="prayer-title" id="prayerTitle"></div>
+        <div class="prayer-text" id="prayerText"></div>
+      </div>
+      <button class="btn btn-soft" onclick="go('discipline')">Назад</button>
+    </div>
+
+    <!-- ============ WORD OF THE DAY ============ -->
+    <div id="view-word" class="view">
+      <div class="top-bar">
+        <button class="back" onclick="go('home')">‹</button>
+        <h2>Слово дня</h2>
+      </div>
+      <div class="card glow word-card">
+        <div class="word-mark">✍️</div>
+        <div class="word-prompt">Какое слово или мысль ты берёшь с собой сегодня?</div>
+        <input id="wordInput" class="word-input" type="text" maxlength="40" placeholder="твоё слово…" />
+        <textarea id="wordNoteInput" class="word-note-input" maxlength="200" rows="2" placeholder="короткая мысль к нему — по желанию"></textarea>
+        <button class="btn btn-primary" onclick="saveWord()">Сохранить</button>
+        <div id="wordSaved" class="word-saved hidden">Сохранено ✓</div>
+      </div>
+      <button class="btn btn-soft" onclick="go('home')">На главный экран</button>
+    </div>
+  </div>
+
+  <script>
+    // ---------- Telegram WebApp ----------
+    var tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    if (tg) {
+      try { tg.ready(); tg.expand(); } catch (e) {}
+    }
+
+    // ---------- Fallback data (чтобы прототип не был пустым, если data.json не загрузился) ----------
+    var FALLBACK = {
+      "app": {
+            "title": "Барометр состояния",
+            "subtitle": "Загляни внутрь за 30 секунд",
+            "greetingName": "Привет",
+            "author": "Ольга Хару · психолог, расстановщик",
+            "breathText": "Сейчас остановись и сделай вдох на 5 счётов и выдох на 8. И ещё два раза."
+      },
+      "states": [
+            {
+                  "id": "trevoga",
+                  "label": "Тревога",
+                  "emoji": "🌫",
+                  "tension": 4
+            },
+            {
+                  "id": "pustota",
+                  "label": "Пустота",
+                  "emoji": "🕳",
+                  "tension": 4
+            },
+            {
+                  "id": "zlost",
+                  "label": "Злость",
+                  "emoji": "🔥",
+                  "tension": 4
+            },
+            {
+                  "id": "szhatie",
+                  "label": "Сжатие",
+                  "emoji": "🪢",
+                  "tension": 4
+            },
+            {
+                  "id": "rasshirenie",
+                  "label": "Расширение",
+                  "emoji": "🌅",
+                  "tension": 1
+            },
+            {
+                  "id": "strah",
+                  "label": "Страх",
+                  "emoji": "🫥",
+                  "tension": 5
+            },
+            {
+                  "id": "vina",
+                  "label": "Вина",
+                  "emoji": "🪨",
+                  "tension": 3
+            },
+            {
+                  "id": "spokoystvie",
+                  "label": "Спокойствие",
+                  "emoji": "🌿",
+                  "tension": 1
+            },
+            {
+                  "id": "podyom",
+                  "label": "Подъём",
+                  "emoji": "✨",
+                  "tension": 1
+            }
+      ],
+      "themes": [
+            {
+                  "id": "money",
+                  "label": "Деньги",
+                  "emoji": "💰"
+            },
+            {
+                  "id": "relations",
+                  "label": "Отношения",
+                  "emoji": "💞"
+            },
+            {
+                  "id": "parents",
+                  "label": "Родители",
+                  "emoji": "🌳"
+            },
+            {
+                  "id": "body",
+                  "label": "Тело и психосоматика",
+                  "emoji": "🫀"
+            },
+            {
+                  "id": "trust",
+                  "label": "Доверие миру",
+                  "emoji": "🌊"
+            },
+            {
+                  "id": "selfworth",
+                  "label": "Самоценность",
+                  "emoji": "👑"
+            },
+            {
+                  "id": "boundaries",
+                  "label": "Личные границы",
+                  "emoji": "🚪"
+            }
+      ],
+      "statePractices": {
+            "trevoga": {
+                  "title": "Тревога всегда про будущее, которого ещё нет",
+                  "text": "Так. Поставь стопы на пол и сделай три выдоха длиннее вдоха. Тело успокаивается не от мыслей, а от опоры. Верни его в ту точку, где ты сейчас находишься. Здесь, в этой комнате, тебе ничего не угрожает."
+            },
+            "pustota": {
+                  "title": "Пустота приходит туда, где долго жила из «надо»",
+                  "text": "Не заставляй себя срочно наполниться. Спроси тихо: чего я себе давно не давала. Первое, что всплывёт, — и есть ответ. Дай это себе сегодня хотя бы в малом."
+            },
+            "zlost": {
+                  "title": "Злость показывает, где тебя нарушили",
+                  "text": "Её не надо гасить — её надо услышать. Договори до конца фразу: для меня недопустимо, когда… Это не про то, чтобы взорваться. Это про то, чтобы вернуть себе границу."
+            },
+            "szhatie": {
+                  "title": "Сжатие — тело держит то, что ты не отпускаешь",
+                  "text": "Так. Найди, где именно сжато — челюсть, плечи, живот. Не борись с этим, просто положи туда внимание и чуть удлини выдох. Сжатие уходит не от усилия, а когда тело чувствует, что держать больше не нужно. Разреши ему это на один выдох."
+            },
+            "rasshirenie": {
+                  "title": "Расширение — состояние, из которого видно больше вариантов",
+                  "text": "Побудь в нём чуть дольше, не спеши закрываться. Заметь телом, как стало больше воздуха, как отпустило грудь и плечи. Из расширения решения приходят сами — здесь ты видишь пространство вариантов, а не одну узкую дверь. Запомни это состояние, к нему можно возвращаться."
+            },
+            "strah": {
+                  "title": "Страх — это память, а не факт",
+                  "text": "Спроси себя: сколько мне лет в этом страхе. Часто пугается не взрослая, а маленькая часть внутри. Положи руку на грудь и скажи ей: я рядом. Взрослая ты сильнее, чем кажется в эту минуту."
+            },
+            "vina": {
+                  "title": "Вина — чаще про чужие правила, чем про твой вред",
+                  "text": "Раздели две вещи: я причинила реальный вред — или я просто не совпала с чужими ожиданиями. Почти всегда второе. Ты не обязана быть удобной для всех. Сегодня побудь на своей стороне хотя бы один раз."
+            },
+            "spokoystvie": {
+                  "title": "Спокойствие — это ресурс, запомни его телом",
+                  "text": "Замри на десять секунд и запомни телом, как это. Где мягко, где тепло, где отпустило. Это твоя точка возврата. В следующий раз в буре ты вспомнишь не слова, а именно это состояние — дом внутри."
+            },
+            "podyom": {
+                  "title": "Подъём — момент для шага",
+                  "text": "На подъёме легче всего отложить важное на потом. Сделай наоборот: один маленький шаг к тому, что давно откладываешь. Из этого состояния действия получаются лёгкими и точными — используй его, пока оно есть."
+            }
+      },
+      "themeContent": {
+            "money": [
+                  {
+                        "affirmation": "Я разрешаю себе брать деньги за то, что делаю.",
+                        "insight": "Вспомни, после чего появилось это чувство вокруг денег — какой момент, разговор или ситуация были прямо перед ним. Часто напряжение с деньгами включается не само по себе, а после конкретного события. Увидь его.",
+                        "practice": "Вспомни первую фразу про деньги из детства — «деньги трудом», «не жили богато». Скажи тем, от кого она, с благодарностью: спасибо вам за ваш опыт, я его уважаю и беру у вас силу. А для меня деньги теперь могут приходить легко и достойно. Так ты не отрекаешься от рода, а опираешься на него и выбираешь своё.",
+                        "exercise": "Спроси себя: что самое страшное случится, если денег не будет — или, наоборот, если их станет много? Дай страху договорить до конца. Часто за деньгами прячется не про деньги — про безопасность, любовь, право занимать своё место. Когда увидишь этот корень, деньги перестают управлять тобой через страх."
+                  },
+                  {
+                        "affirmation": "Деньги — это поток, и я разрешаю ему течь через меня.",
+                        "insight": "Вспомни, когда ты впервые почувствовала, что денег «не хватает» или что их «нельзя хотеть». Что происходило вокруг в тот момент? С него и тянется сценарий.",
+                        "practice": "Поблагодари деньги за то, что уже есть — за крышу над головой, еду, за этот телефон в руке. Скажи им: спасибо, я вас вижу и ценю. То, что замечаешь и благодаришь, начинает прибывать.",
+                        "exercise": "Напиши, какая сумма нужна тебе, чтобы чувствовать себя спокойно. А теперь честно: она про твою реальную жизнь — или про то, чтобы кому-то что-то доказать? Отдели своё от чужого."
+                  },
+                  {
+                        "affirmation": "Я имею право на достаток — это не жадность, а забота о себе.",
+                        "insight": "Вспомни, от кого ты впервые услышала, что деньги — это стыдно, трудно или опасно. После чьих слов это чувство поселилось внутри?",
+                        "practice": "Мысленно верни тому человеку его правило с уважением: спасибо, я услышала, но это ваш опыт, не мой. Я выбираю относиться к деньгам иначе. Так ты не воюешь с родом, а перестаёшь нести не своё.",
+                        "exercise": "Вспомни последний раз, когда было неловко взять деньги или назвать цену. Что ты почувствовала телом? Это и есть точка, где живёт запрет на достаток."
+                  },
+                  {
+                        "affirmation": "Чем больше я у себя есть, тем больше могу дать миру.",
+                        "insight": "Заметь, в какой именно момент включается напряжение с деньгами — когда тратишь, когда получаешь или когда говоришь о цене? С этой точки и начинается работа.",
+                        "practice": "Положи руку на грудь и скажи спокойно: я в безопасности независимо от суммы на счету. Деньги — это ресурс, а не моя ценность. Ценность у меня есть всегда, деньги её только обслуживают.",
+                        "exercise": "Раздели лист на два столбца: «деньги для меня — это…» со знаком минус (страх, контроль, зависимость) и со знаком плюс (свобода, забота, возможности). Посмотри, какой список длиннее — туда и смещён фокус."
+                  }
+            ],
+            "relations": [
+                  {
+                        "affirmation": "Я выбираю из наполненности, а не из страха остаться одной.",
+                        "insight": "Увидь конкретного человека или ситуацию, с кем это в отношениях связано. Посмотри, что там важно было сделать или договорить.",
+                        "practice": "Спроси себя: чего я жду от другого, что могу дать себе сама. Дай это себе сегодня хотя бы в малом. Из сытости мы не размениваемся на то, что отравляет нам жизнь; из голода — даже не замечаем, насколько это нас отравляет.",
+                        "exercise": "Нарисуй на бумаге два круга: один — «я», второй — «мы» (пара). Посмотри, что из твоей жизни целиком ушло в круг «мы»: работа, семья, друзья, интересы, время на себя. Верни хотя бы одно из этого обратно в круг «я» — так ты начинаешь возвращать себе то, что растворилось в отношениях."
+                  },
+                  {
+                        "affirmation": "Я достойна любви, которая не требует терять себя.",
+                        "insight": "Вспомни, после чего в тебе поселился страх быть покинутой или ненужной — какой момент был первым?",
+                        "practice": "Мысленно поблагодари прошлые отношения: спасибо за то, чему вы меня научили. Я забираю урок и отпускаю боль. Место освобождается для здорового.",
+                        "exercise": "Выпиши три вещи, которые ты обычно терпишь в отношениях «ради мира». Напротив каждой ответь честно: это про любовь или про страх остаться одной?"
+                  },
+                  {
+                        "affirmation": "Я разрешаю остаться рядом тем, с кем мне хорошо.",
+                        "insight": "Увидь, кого ты пытаешься удержать или заслужить. На кого из прошлого этот человек похож?",
+                        "practice": "Спроси себя честно: я в этих отношениях выбираю — или боюсь, что не выберут меня? Скажи себе с теплом: я имею право выбирать, а не только быть выбранной.",
+                        "exercise": "Вспомни, каким человеком ты становишься рядом с партнёром — свободнее или меньше? Тело подскажет правду быстрее, чем голова."
+                  },
+                  {
+                        "affirmation": "Я целая сама по себе, отношения — не спасение, а встреча двух наполненных.",
+                        "insight": "Заметь, в какой момент в отношениях включается тревога — когда тебя не сразу услышали, когда отдалились, когда промолчали?",
+                        "practice": "Положи руку на сердце и скажи: даже если меня оставят, я себя не оставлю. Из этой опоры любят спокойно, без цепляния.",
+                        "exercise": "Напиши, что для тебя «любовь» — по каким признакам ты её узнаёшь. Проверь: это твои признаки — или те, что тебе внушили в детстве?"
+                  }
+            ],
+            "parents": [
+                  {
+                        "affirmation": "Я беру у рода жизнь и силу, обиды оставляю там, где они возникли.",
+                        "insight": "Увидь, с кем в роду это связано — с мамой, папой, кем-то из старших. Посмотри, что там важно было сделать или сказать.",
+                        "practice": "Мысленно поставь маму и папу перед собой и скажи: спасибо за жизнь, дальше я иду сама. Прощать не обязательно. Важно перестать ждать, что они станут другими.",
+                        "exercise": "Допиши фразу: из-за родителей я до сих пор… А теперь перепиши её так: я взрослая и теперь выбираю… Побудь во второй подольше — в ней ты перестаёшь быть следствием прошлого и сама решаешь, как жить."
+                  },
+                  {
+                        "affirmation": "Я принимаю маму и папу такими, какие они есть, и иду своей дорогой.",
+                        "insight": "Вспомни, после какого случая ты закрылась от мамы или папы. Сколько тебе было лет тогда?",
+                        "practice": "Мысленно скажи родителю с уважением: ты дал мне столько, сколько мог. Я больше не жду большего и не сержусь. Я беру жизнь и иду дальше.",
+                        "exercise": "Напиши письмо родителю, которое никогда не отправишь. Скажи всё, что не сказала. Потом перечитай — и увидь, что именно просило выхода."
+                  },
+                  {
+                        "affirmation": "Я перестаю платить по долгам рода — я живу свою жизнь.",
+                        "insight": "Увидь, чей сценарий ты повторяешь — мамин, папин, бабушкин? Где твоя жизнь похожа на их?",
+                        "practice": "Мысленно скажи предку: спасибо, я вижу твою судьбу и уважаю её. Но я оставляю её тебе. У меня своя. Так тяжёлое перестаёт передаваться дальше.",
+                        "exercise": "Выпиши три фразы, которые часто говорила мама или папа. Отметь, какие из них ты до сих пор говоришь себе. Чей это на самом деле голос?"
+                  },
+                  {
+                        "affirmation": "Во мне течёт сила всего моего рода, и я опираюсь на неё.",
+                        "insight": "Заметь, в какой момент рядом с родителями или в мыслях о них ты снова становишься маленькой. Что именно это включает?",
+                        "practice": "Представь за спиной весь свой род — маму, папу, всех, кто был до них. Почувствуй: они за тобой, они тебя держат. Не против тебя — за тебя.",
+                        "exercise": "Нарисуй простое древо: ты, родители, бабушки и дедушки. Отметь, к кому идёт тепло, а к кому — напряжение. Там, где напряжение, и живёт непрожитое."
+                  }
+            ],
+            "body": [
+                  {
+                        "affirmation": "Тело на моей стороне, я слышу, о чём оно говорит.",
+                        "insight": "Увидь ситуацию или человека, с кем связана эта боль в теле. Посмотри, что там важно было сделать или прожить до конца.",
+                        "practice": "Найди в теле место, где болит или зажато, — орган, который просит внимания. Положи туда руку и скажи ему с благодарностью: спасибо, что говоришь со мной, я тебя слышу. А потом спроси мягко: о чём ты болишь за меня, что я не разрешаю себе сказать словами? Орган часто держит то, о чём ты давно молчишь.",
+                        "exercise": "Просканируй тело сверху вниз за минуту. Отметь, где зажато. Свяжи это с темой, которая давит в жизни — тело показывает на неё точнее, чем голова."
+                  },
+                  {
+                        "affirmation": "Моё тело — не враг, оно говорит со мной на языке ощущений.",
+                        "insight": "Вспомни, после какого события тело впервые отозвалось так — заболело, зажалось, перестало спать. Что тогда случилось в жизни?",
+                        "practice": "Спроси у симптома с благодарностью: спасибо, что бережёшь меня. От чего ты меня удерживаешь или к чему подталкиваешь? Тело часто держит запрет, который пора снять.",
+                        "exercise": "Опиши свой симптом словами, как характер: строгий, уставший, испуганный? А теперь ответь — на какую часть тебя он похож?"
+                  },
+                  {
+                        "affirmation": "Я разрешаю телу расслабиться — мне больше не нужно всё держать.",
+                        "insight": "Заметь, в какой момент тело сжимается сильнее всего — рядом с кем, в какой теме, при какой мысли?",
+                        "practice": "Сделай медленный выдох и мысленно скажи телу: спасибо, что несёшь меня. Сейчас можно чуть отпустить. Расслабь по очереди челюсть, плечи, живот.",
+                        "exercise": "Вспомни, что тебе с детства «нельзя» было чувствовать или показывать — злость, слёзы, усталость. Именно это тело и держит внутри."
+                  },
+                  {
+                        "affirmation": "Чем больше я слышу тело, тем меньше ему нужно кричать симптомом.",
+                        "insight": "Увидь, о какой невысказанной эмоции говорит именно это место: горло молчит о несказанном, спина — о перегрузе, живот — о непрожитом страхе.",
+                        "practice": "Положи ладони туда, где живёт напряжение, и подыши прямо в это место. Скажи: я здесь, я тебя чувствую. Внимание лечит там, где не помогает контроль.",
+                        "exercise": "Три дня подряд отмечай, в какие моменты появляется твой симптом. Рядом запиши, что происходило и что ты чувствовала. Увидишь связь."
+                  }
+            ],
+            "trust": [
+                  {
+                        "affirmation": "Мир меня держит, я могу опереться на жизнь.",
+                        "insight": "Увидь ситуацию или человека, где доверие однажды пошатнулось. Посмотри, что там важно было сделать или получить.",
+                        "practice": "Вспомни три случая, когда всё сложилось лучше, чем ты боялась. Внимание цепляется за угрозы и стирает поддержку. Верни её в поле зрения намеренно.",
+                        "exercise": "Сегодня один раз отпусти контроль на десять процентов: сделай что-то без гарантии результата. Заметь — мир устоял. Так по капле возвращается доверие."
+                  },
+                  {
+                        "affirmation": "Я в потоке жизни, и он несёт меня в нужную сторону.",
+                        "insight": "Вспомни, после чего ты решила, что расслабляться опасно и надо всё держать под контролем. Сколько тебе было тогда?",
+                        "practice": "Мысленно поблагодари свой контроль: спасибо, ты берёг меня, когда было небезопасно. Сейчас я взрослая, я отпускаю контроль во всём, на что не могу повлиять.",
+                        "exercise": "Выпиши три ситуации, которые ты сейчас пытаешься контролировать. Напротив каждой — что на самом деле от тебя зависит, а что нет. Отпусти второе."
+                  },
+                  {
+                        "affirmation": "Даже то, что кажется потерей, ведёт меня к лучшему.",
+                        "insight": "Увидь момент, когда жизнь однажды подвела тебя. Кого ты после этого перестала подпускать — людей, мир, себя?",
+                        "practice": "Скажи вслух: я разрешаю себе снова опереться. Не на всех сразу — на одного человека, на одно дело, на один день. Доверие возвращается по капле.",
+                        "exercise": "Вспомни случай из прошлого, который казался катастрофой, а обернулся ростом. Что он тебе в итоге дал? Мир чаще на твоей стороне, чем кажется."
+                  },
+                  {
+                        "affirmation": "Я делаю свой шаг, а результат доверяю жизни.",
+                        "insight": "Заметь, в какой момент включается тревога недоверия — перед неизвестностью, перед чужим решением, перед паузой без ответа?",
+                        "practice": "Сделай выдох и скажи: я не обязана знать, чем всё кончится, чтобы жить сейчас. Опора не в гарантиях, а в том, что я себя не брошу в любом исходе.",
+                        "exercise": "Сегодня доверь кому-то одно небольшое дело, не переделывая за ним. Заметь, что мир устоял. Так тренируется мышца доверия."
+                  }
+            ],
+            "selfworth": [
+                  {
+                        "affirmation": "Бог дал мне право на жизнь, я создана по образу и подобию, от любви Всевышнего.",
+                        "insight": "Увидь ситуацию или человека, рядом с кем твоя ценность просела. Посмотри, что там важно было сделать или сказать в свою защиту.",
+                        "practice": "Поймай мысль «я недостаточно…» и спроси: чей это голос? Скажи ему мысленно с уважением: спасибо, я услышала — но свою ценность я этим больше не мерю. Ценность не зарабатывают, с ней рождаются.",
+                        "exercise": "Выпиши пять своих качеств, за которые тебя никто не хвалил, но которые ты ценишь в себе сама. Это фундамент, который не зависит от чужой оценки."
+                  },
+                  {
+                        "affirmation": "Я ценна не за что-то, а просто потому, что я есть.",
+                        "insight": "Вспомни, после чьих слов или какого случая ты решила, что с тобой «что-то не так». Когда это было впервые?",
+                        "practice": "Мысленно верни ту оценку тому, от кого она: спасибо, я услышала, но это было про вас, не про меня. Своё достоинство я не отдаю никому.",
+                        "exercise": "Вспомни, за что тебя чаще всего критиковали в детстве. А теперь посмотри — не там ли прячется твоя сила, которую просто не разглядели?"
+                  },
+                  {
+                        "affirmation": "Я имею право занимать место, звучать и быть замеченной.",
+                        "insight": "Заметь, рядом с кем ты становишься меньше, тише, удобнее. На кого из прошлого этот человек похож?",
+                        "practice": "Встань ровно, почувствуй опору в ногах и скажи: я имею право быть здесь такой, какая есть. Тело помнит достоинство, если дать ему выпрямиться.",
+                        "exercise": "Вспомни ситуацию, где ты промолчала, хотя хотела сказать. Что бы сказала твоя ценность, если бы ей разрешили голос?"
+                  },
+                  {
+                        "affirmation": "Чужое мнение обо мне — это их взгляд, а не моя правда.",
+                        "insight": "Увидь, чьё одобрение ты до сих пор пытаешься заслужить. Получив его, ты бы правда почувствовала себя ценной — или ненадолго?",
+                        "practice": "Скажи себе с теплом: мне не нужно быть лучшей, чтобы быть достойной. Я уже достаточно. Достаточность — не результат, а точка, из которой можно жить.",
+                        "exercise": "Напиши список «я хорошая, даже если…» и продолжи пятью пунктами: даже если ошибаюсь, отдыхаю, кому-то не нравлюсь. Это возвращает ценность без условий."
+                  }
+            ],
+            "boundaries": [
+                  {
+                        "affirmation": "Возможно, я буду плохой для кого-то — но я стану хорошей для себя.",
+                        "insight": "Увидь ситуацию или человека, с кем нарушилась граница. Посмотри, что там важно было сделать или где сказать «нет».",
+                        "practice": "Вспомни, где сегодня ты сказала «да», а внутри было «нет». Это и есть точка, где граница сдаётся. Проговори про себя честный ответ — телу сразу станет легче.",
+                        "exercise": "Составь список из трёх вещей, которые с тобой недопустимы. Это твои границы. Держать их — не про конфликт, а про согласие с собой."
+                  },
+                  {
+                        "affirmation": "Моё «нет» — это не отвержение другого, это уважение к себе.",
+                        "insight": "Вспомни, после чего ты решила, что говорить «нет» опасно или стыдно. Кто рядом обижался или отдалялся, когда ты отказывала?",
+                        "practice": "Мысленно скажи тому, кто приучил тебя быть удобной: спасибо, я понимаю, откуда это. Но теперь я выбираю беречь себя. Так граница ставится без вины.",
+                        "exercise": "Вспомни просьбу, на которую хочется отказать, но страшно. Пропиши, что самого страшного случится, если ты скажешь «нет». Часто страх больше, чем реальность."
+                  },
+                  {
+                        "affirmation": "Я имею право на свои желания, своё время и своё пространство.",
+                        "insight": "Заметь, рядом с кем ты чаще всего сдаёшь границы. Что ты боишься потерять, если перестанешь быть удобной?",
+                        "practice": "Потренируй короткое «нет» без оправданий: не «извини, не смогу, потому что…», а спокойное «нет, мне это не подходит». Оправдание — это дверь, которую снова начнут открывать.",
+                        "exercise": "Выпиши три ситуации за неделю, где почувствовала, что тебя продавливают. В каждой найди момент, где можно было сказать «стоп»."
+                  },
+                  {
+                        "affirmation": "Я забочусь о себе первой — из наполненности, а не из вины.",
+                        "insight": "Увидь, чей голос звучит внутри, когда хочешь отказать и не можешь: «нельзя быть эгоисткой», «подумают плохо». Чей это голос?",
+                        "practice": "Положи руку на живот, где живёт граница, и скажи: я имею право защищать своё. Забота о себе — не эгоизм, а условие, чтобы вообще было чем делиться.",
+                        "exercise": "Раздели день на «для других» и «для себя». Посмотри, сколько времени осталось на тебя. Верни себе хотя бы полчаса как неприкосновенные."
+                  }
+            ]
+      },
+      "demoEntries": [
+            {
+                  "date": "2026-09-13",
+                  "stateId": "trevoga",
+                  "themeId": "money"
+            },
+            {
+                  "date": "2026-09-14",
+                  "stateId": "vina",
+                  "themeId": "boundaries"
+            },
+            {
+                  "date": "2026-09-15",
+                  "stateId": "zlost",
+                  "themeId": "money"
+            },
+            {
+                  "date": "2026-09-16",
+                  "stateId": "spokoystvie",
+                  "themeId": "trust"
+            },
+            {
+                  "date": "2026-09-17",
+                  "stateId": "strah",
+                  "themeId": "money"
+            },
+            {
+                  "date": "2026-09-18",
+                  "stateId": "pustota",
+                  "themeId": "relations"
+            }
+      ],
+      "offers": [
+            {
+                  "id": "team_review",
+                  "title": "Персональный разбор с психологом команды",
+                  "text": "Глубокая проработка твоего запроса со специалистом нашей команды.",
+                  "cta": "Записаться",
+                  "url": "https://t.me/manager_kharu"
+            },
+            {
+                  "id": "live_course",
+                  "title": "Живой трансформационный курс онлайн",
+                  "text": "Пройти изменения в потоке и в группе — вместе, а не в одиночку.",
+                  "cta": "Узнать подробнее",
+                  "url": "https://t.me/manager_kharu"
+            },
+            {
+                  "id": "session_olga",
+                  "title": "Сессия с Хару Ольгой",
+                  "text": "Личная работа один на один — точно и глубоко.",
+                  "cta": "Записаться",
+                  "url": "https://t.me/manager_kharu"
+            }
+      ],
+      "hints": [
+            {
+                  "text": "Пространство не спорит с тобой. Оно повторяет урок, пока ты не услышишь.",
+                  "source": ""
+            },
+            {
+                  "text": "Каждый, кто тебя раздражает, держит зеркало. Вопрос не «кто виноват», а «что во мне это трогает».",
+                  "source": ""
+            },
+            {
+                  "text": "Ты просишь знак — а он уже третий раз стучится тем же человеком, той же болезнью, той же суммой.",
+                  "source": ""
+            },
+            {
+                  "text": "Не всё, что рушится, — беда. Иногда пространство убирает то, на что ты не решалась сама.",
+                  "source": ""
+            },
+            {
+                  "text": "Обида — это счёт, который ты выставляешь себе, а оплаты ждёшь от другого.",
+                  "source": ""
+            },
+            {
+                  "text": "Там, где страшно, — правда. Там, где скучно, — ты предаёшь себя.",
+                  "source": ""
+            },
+            {
+                  "text": "Ты не обязана нести то, что тебе не принадлежит. Даже если это несли до тебя сто лет.",
+                  "source": ""
+            },
+            {
+                  "text": "Пока ты держишься за то, кем была, у тебя заняты руки для того, кем можешь стать.",
+                  "source": ""
+            },
+            {
+                  "text": "Самый громкий страх обычно охраняет самую большую твою силу.",
+                  "source": ""
+            },
+            {
+                  "text": "Ты не опаздываешь. Ты приходишь ровно тогда, когда готова не сбежать.",
+                  "source": ""
+            },
+            {
+                  "text": "Тело не врёт. Если оно сжимается рядом с человеком — слушай его, а не свои объяснения.",
+                  "source": ""
+            },
+            {
+                  "text": "То, что ты не выбираешь, всё равно выбирает тебя. Молчание — тоже ответ.",
+                  "source": ""
+            },
+            {
+                  "text": "Пространство даёт не то, чего ты хочешь, а то, из чего ты сможешь вырасти.",
+                  "source": ""
+            },
+            {
+                  "text": "Ты злишься на закрытую дверь и не видишь, что стоишь в коридоре с десятком открытых.",
+                  "source": ""
+            },
+            {
+                  "text": "Всё, что ты отвергаешь в другом, живёт и в тебе. Иначе бы не задевало.",
+                  "source": ""
+            },
+            {
+                  "text": "Иногда «нет» от мира — это защита от того, о чём ты пожалела бы через год.",
+                  "source": ""
+            },
+            {
+                  "text": "Ты не можешь изменить прошлое, но можешь перестать носить его как приговор.",
+                  "source": ""
+            },
+            {
+                  "text": "Контроль — это страх в красивом костюме. Отпусти хотя бы пуговицу.",
+                  "source": ""
+            },
+            {
+                  "text": "Если тебе тяжело — проверь, не тащишь ли ты чужую сумку.",
+                  "source": ""
+            },
+            {
+                  "text": "Твоя жизнь ждёт, пока ты доспоришь с теми, кого уже нет рядом.",
+                  "source": ""
+            },
+            {
+                  "text": "Не проси у мира лёгкости. Проси силы — и дорога станет по плечу.",
+                  "source": ""
+            },
+            {
+                  "text": "Внутри каждого «я должна» спрятано чьё-то чужое «ты обязана». Найди, чьё.",
+                  "source": ""
+            },
+            {
+                  "text": "Отпустить — не значит разлюбить. Значит перестать держать то, что уже уходит.",
+                  "source": ""
+            },
+            {
+                  "text": "Ты боишься перемен, но именно они — единственное, что тебя ещё не предавало.",
+                  "source": ""
+            },
+            {
+                  "text": "Старое не уходит, пока ты не поблагодаришь его за то, чем оно было.",
+                  "source": ""
+            },
+            {
+                  "text": "Иногда, чтобы жизнь началась, должно закончиться то, что ты называла жизнью.",
+                  "source": ""
+            },
+            {
+                  "text": "Ты держишь дверь закрытой рукой и удивляешься, что никто не входит.",
+                  "source": ""
+            },
+            {
+                  "text": "Не бойся конца. Бойся того, что так и не начнёшь.",
+                  "source": ""
+            },
+            {
+                  "text": "Каждое «слишком поздно» — это чаще «слишком страшно».",
+                  "source": ""
+            },
+            {
+                  "text": "Ты хочешь, чтобы тебя поняли, но сама себя ещё не выслушала.",
+                  "source": ""
+            },
+            {
+                  "text": "Пока ты ищешь виноватого, ты отдаёшь ему власть над своей жизнью.",
+                  "source": ""
+            },
+            {
+                  "text": "Самая длинная дорога — от головы к себе настоящей.",
+                  "source": ""
+            },
+            {
+                  "text": "Ты играешь роль сильной так убедительно, что уже забыла, где живая.",
+                  "source": ""
+            },
+            {
+                  "text": "Гордость — это страх, которому надели корону.",
+                  "source": ""
+            },
+            {
+                  "text": "Ты ждёшь, что мир извинится. Он ждёт, что ты пойдёшь дальше.",
+                  "source": ""
+            },
+            {
+                  "text": "Ты злишься на мать, а живёшь её жизнь. Присмотрись.",
+                  "source": ""
+            },
+            {
+                  "text": "Всё, что ты не простила родителям, ты вручаешь своим детям.",
+                  "source": ""
+            },
+            {
+                  "text": "Ты стала сильной, чтобы никого не просить. Иногда это не сила, а одиночество.",
+                  "source": ""
+            },
+            {
+                  "text": "Род не ждёт от тебя жертвы. Он ждёт, чтобы хоть кто-то наконец был счастлив.",
+                  "source": ""
+            },
+            {
+                  "text": "Ты боишься не бедности, а того, кем станешь, если разбогатеешь.",
+                  "source": ""
+            },
+            {
+                  "text": "Деньги идут туда, где их не держат страхом.",
+                  "source": ""
+            },
+            {
+                  "text": "Ты обесцениваешь то, что делаешь, — и удивляешься, что мир согласен.",
+                  "source": ""
+            },
+            {
+                  "text": "Болезнь — иногда единственный отпуск, который ты себе разрешаешь.",
+                  "source": ""
+            },
+            {
+                  "text": "Тело копит то, что ты не выплакала.",
+                  "source": ""
+            },
+            {
+                  "text": "Ты не устала. Ты давно делаешь не своё.",
+                  "source": ""
+            },
+            {
+                  "text": "Ты называешь это добротой, но добро без «нет» — это часто страх.",
+                  "source": ""
+            },
+            {
+                  "text": "Тебя используют ровно настолько, насколько ты боишься остаться одной.",
+                  "source": ""
+            },
+            {
+                  "text": "Твоё «потерплю» однажды предъявит тебе счёт телом.",
+                  "source": ""
+            },
+            {
+                  "text": "Страх показывает не куда нельзя, а куда очень нужно.",
+                  "source": ""
+            },
+            {
+                  "text": "Ты ждёшь смелости, чтобы начать. А смелость приходит только к начавшим.",
+                  "source": ""
+            },
+            {
+                  "text": "То, чего ты избегаешь, управляет тобой.",
+                  "source": ""
+            },
+            {
+                  "text": "Не всё нужно понять. Иногда достаточно перестать сопротивляться.",
+                  "source": ""
+            },
+            {
+                  "text": "Мир не наказывает. Он показывает, где ты сама себя предала.",
+                  "source": ""
+            },
+            {
+                  "text": "Ты просишь дорогу, но не готова выйти из дома.",
+                  "source": ""
+            },
+            {
+                  "text": "Пространство отвечает не на слова, а на состояние, из которого ты живёшь.",
+                  "source": ""
+            },
+            {
+                  "text": "Не тяни то, что должно уйти. И не гони то, что ещё зреет.",
+                  "source": ""
+            },
+            {
+                  "text": "Совпадений нет. Есть подсказки, которые ты называешь совпадениями.",
+                  "source": ""
+            },
+            {
+                  "text": "Когда не знаешь, что делать, — не делай ничего. Тишина тоже двигает.",
+                  "source": ""
+            },
+            {
+                  "text": "Ты доказываешь свою ценность тем, кто получил тебя бесплатно.",
+                  "source": ""
+            },
+            {
+                  "text": "Тебя выбирают так, как ты выбираешь себя. Начни с себя.",
+                  "source": ""
+            },
+            {
+                  "text": "Ты ищешь любовь снаружи с той же силой, с какой отказываешь себе внутри.",
+                  "source": ""
+            },
+            {
+                  "text": "Перестань быть удобной. Начни быть настоящей.",
+                  "source": ""
+            },
+            {
+                  "text": "Ты живёшь в голове, а жизнь идёт в теле. Вернись.",
+                  "source": ""
+            },
+            {
+                  "text": "Ты откладываешь радость до «когда-нибудь». Его не будет. Есть только сейчас.",
+                  "source": ""
+            },
+            {
+                  "text": "Пока ты готовишься жить, жизнь проходит.",
+                  "source": ""
+            },
+            {
+                  "text": "То, что даётся тяжело, часто и есть твоё. Слишком лёгкое — иногда чужой сценарий.",
+                  "source": ""
+            },
+            {
+                  "text": "Ты не сломана. Ты в процессе. Это разные вещи.",
+                  "source": ""
+            },
+            {
+                  "text": "Кризис — это когда старое уже не держит, а новое ещё не построено. Ты не падаешь, ты между.",
+                  "source": ""
+            },
+            {
+                  "text": "Каждый тупик — это разворот, который ты приняла за стену.",
+                  "source": ""
+            },
+            {
+                  "text": "Ты не обязана быть готовой. Ты обязана быть честной.",
+                  "source": ""
+            },
+            {
+                  "text": "Ты путаешь любовь и привычку не быть одной.",
+                  "source": ""
+            },
+            {
+                  "text": "Если рядом с человеком ты гаснешь — это не твой человек, каким бы хорошим он ни был.",
+                  "source": ""
+            },
+            {
+                  "text": "Ты хочешь, чтобы он изменился. А если изменится — ты будешь с ним или с идеей о нём?",
+                  "source": ""
+            },
+            {
+                  "text": "Люди приходят как зеркала, а уходят как учителя.",
+                  "source": ""
+            },
+            {
+                  "text": "Не спасай тех, кто выбрал тонуть. Утонешь вместе.",
+                  "source": ""
+            },
+            {
+                  "text": "Простить — это перестать пить яд, надеясь, что отравится другой.",
+                  "source": ""
+            },
+            {
+                  "text": "Прошлое живо ровно настолько, насколько ты его пересказываешь.",
+                  "source": ""
+            },
+            {
+                  "text": "Ты носишь обиду как доказательство, что была права. А цена — твоя жизнь сейчас.",
+                  "source": ""
+            },
+            {
+                  "text": "Что не прожито — повторится. Что прожито — отпустит.",
+                  "source": ""
+            },
+            {
+                  "text": "Ты притягиваешь не то, что хочешь, а то, чему соответствуешь. Меняйся — и поле сменится.",
+                  "source": ""
+            },
+            {
+                  "text": "Урок повторяется, пока не выучен. Партнёры меняются — урок нет.",
+                  "source": ""
+            },
+            {
+                  "text": "Всё, что ты гонишь, догоняет. Всё, что принимаешь, отпускает.",
+                  "source": ""
+            },
+            {
+                  "text": "Твоя злость — это карта. Она показывает, где нарушили твою правду.",
+                  "source": ""
+            },
+            {
+                  "text": "Ты не обязана всем нравиться. Это чужая работа — любить тебя или нет.",
+                  "source": ""
+            },
+            {
+                  "text": "Ты бежишь от тишины, потому что в тишине слышно то, что ты давно решила не слышать.",
+                  "source": ""
+            },
+            {
+                  "text": "Не жди идеального момента. Он собирается из несовершенных, которые ты не упустила.",
+                  "source": ""
+            },
+            {
+                  "text": "Ты выросла, но всё ещё просишь разрешения у тех, кто давно тебе не судья.",
+                  "source": ""
+            },
+            {
+                  "text": "Иногда самое смелое — остановиться, а не бежать быстрее.",
+                  "source": ""
+            },
+            {
+                  "text": "То, что ты называешь ленью, часто — страх сделать не идеально.",
+                  "source": ""
+            },
+            {
+                  "text": "Ты ждёшь, что кто-то придёт и спасёт. Приди первой — к себе.",
+                  "source": ""
+            },
+            {
+                  "text": "Не сравнивай свою изнанку с чужим фасадом.",
+                  "source": ""
+            },
+            {
+                  "text": "Ты имеешь право передумать. Верность себе важнее верности старому решению.",
+                  "source": ""
+            },
+            {
+                  "text": "Всё, что ты держишь в тайне из стыда, держит тебя сильнее, чем ты его.",
+                  "source": ""
+            },
+            {
+                  "text": "Если вас раздражает некий предмет, виноват в этом не он сам, а ваше суждение о нём.",
+                  "source": "Марк Аврелий"
+            },
+            {
+                  "text": "И продвигает в деле самая помеха делу, и ведёт по пути трудность пути.",
+                  "source": "Марк Аврелий"
+            },
+            {
+                  "text": "Нигде человек не уединяется тише и покойнее, чем у себя в душе.",
+                  "source": "Марк Аврелий"
+            },
+            {
+                  "text": "Всё следует делать, обо всём говорить и помышлять так, как будто каждое мгновение может оказаться последним.",
+                  "source": "Марк Аврелий"
+            },
+            {
+                  "text": "Ты можешь выполнять свои обязанности, но у тебя нет права на плоды труда — и всё же не отказывайся действовать.",
+                  "source": "Бхагавад-гита, 2.47"
+            },
+            {
+                  "text": "Не заботьтесь о завтрашнем дне: завтрашний сам будет заботиться о своём.",
+                  "source": "Евангелие от Матфея, 6:34"
+            },
+            {
+                  "text": "Всему своё время, и время всякой вещи под небом.",
+                  "source": "Книга Екклесиаста, 3:1"
+            }
+      ],
+      "discipline": {
+            "intro": "Тревогой не управляют борьбой — управляют опорой. Дисциплина здесь не про насилие над собой, а про ритм, который успокаивает нервную систему. Отмечай, что сделала сегодня — по одному шагу.",
+            "habits": [
+                  {
+                        "id": "prayer",
+                        "emoji": "🙏",
+                        "label": "Утренняя молитва после пробуждения",
+                        "why": "Утро задаёт вибрацию всего дня. Молитва настраивает ум на доверие и опору, а не на тревогу."
+                  },
+                  {
+                        "id": "sleep",
+                        "emoji": "🌅",
+                        "label": "Подъём и отбой примерно в одно время",
+                        "why": "Ровный ритм сна возвращает нервной системе чувство безопасности."
+                  },
+                  {
+                        "id": "breath",
+                        "emoji": "🫁",
+                        "label": "5 минут дыхания с длинным выдохом",
+                        "why": "Длинный выдох включает тормоз нервной системы — тревога падает физически."
+                  },
+                  {
+                        "id": "move",
+                        "emoji": "🏃",
+                        "label": "Спорт или движение — тренировка, прогулка, растяжка",
+                        "why": "Спорт и движение сжигают гормоны стресса, которые тревога держит в теле. Телу нужна разрядка, а не только покой."
+                  },
+                  {
+                        "id": "water",
+                        "emoji": "💧",
+                        "label": "Пить воду в течение дня",
+                        "why": "Обезвоженное тело усиливает тревогу — вода буквально успокаивает."
+                  },
+                  {
+                        "id": "food",
+                        "emoji": "🍎",
+                        "label": "Поесть вовремя, не пропускать",
+                        "why": "Ровный сахар в крови = ровное настроение. Пропуски еды раскачивают тревогу."
+                  },
+                  {
+                        "id": "nonews",
+                        "emoji": "📵",
+                        "label": "Час без ленты и новостей",
+                        "why": "Лента подбрасывает тревоге топливо. Час тишины снижает фон."
+                  },
+                  {
+                        "id": "check",
+                        "emoji": "📊",
+                        "label": "Отметить состояние в барометре",
+                        "why": "Отметить состояние — это контакт с собой. Тревога слабеет, когда её называют."
+                  },
+                  {
+                        "id": "silence",
+                        "emoji": "🙏",
+                        "label": "5 минут тишины или благодарности",
+                        "why": "Пять минут тишины возвращают тебя из будущего, где живёт тревога, в настоящее."
+                  },
+                  {
+                        "id": "content",
+                        "emoji": "✍️",
+                        "label": "Шаг в своём деле или блоге — пост, сторис, идея",
+                        "why": "Когда ты проявляешься понемногу каждый день, уходит тревога «стою на месте». Важна не гениальность, а регулярность."
+                  },
+                  {
+                        "id": "noblame",
+                        "emoji": "🕊",
+                        "label": "День без жалоб, критики и осуждения — к себе и другим",
+                        "why": "Жалобы и осуждение держат нервную систему в режиме угрозы. Меньше оценок и ярлыков — меньше тревоги."
+                  },
+                  {
+                        "id": "evening_prayer",
+                        "emoji": "🌙",
+                        "label": "Вечерняя молитва — завершение дня",
+                        "why": "Отпустить прожитое перед сном — значит не унести тревогу в ночь. Тело восстанавливается только в покое."
+                  }
+            ]
+      },
+      "nightRituals": [
+            "Положи руку на грудь и выдохни день. Скажи: то, что сделано — сделано, остальное подождёт до утра. Ты имеешь право отдохнуть.",
+            "Мысленно пройди день и на каждое «надо было» ответь: я сделала, что могла из того состояния, в котором была. Этого достаточно.",
+            "Отпусти всех, кого носишь в голове. Каждому мысленно: спасибо, я тебя отпускаю до завтра. Ночь — не для чужих голосов.",
+            "Сделай пять длинных выдохов, каждый длиннее вдоха. С каждым отпускай одно напряжение: плечи, челюсть, живот, лоб, ладони.",
+            "Скажи телу: спасибо, что несло меня сегодня. Теперь можно всё отпустить. Ты в безопасности, день закончен.",
+            "Не бери завтрашние задачи в постель. Мысленно сложи их в коробку и поставь у двери — они дождутся утра.",
+            "Вспомни один момент сегодня, за который можно сказать «спасибо». Усни на нём, а не на тревоге.",
+            "Разожми ладони. Мы держим будущее сжатыми кулаками. Ночью можно разжать — жизнь удержит тебя сама.",
+            "Тревога любит будущее. Верни себя в сейчас: почувствуй одеяло, вес тела, темноту. Здесь и сейчас тебе ничего не угрожает.",
+            "Прости себе сегодняшнее несовершенство. Ты не обязана быть идеальной, чтобы заслужить отдых."
+      ],
+      "morningPrayers": [
+            {
+                  "title": "Утренняя молитва",
+                  "text": "О Высший Источник Света и Сознания, именуемый разными именами на разных языках, но Единый в своей сущности,\n\nПусть моё сердце откроется твоему присутствию во всём, что меня окружает. Направь моё сознание к гармонии, мои слова — к истине, мои действия — к благу всех существ.\n\nЯ благодарю за уроки, данные мне, за возможность расти через испытания, за свет, который всегда доступен в глубине моего существа.\n\nПусть я буду проводником мира, инструментом любви, свидетелем красоты твоего проявления во всех формах жизни.\n\nДа смогу я проживать свою судьбу с достоинством, мудростью и состраданием, помня о единстве всего сущего и вечном законе любви.\n\nДа будет так, на благо всех существ, во всех мирах и измерениях.\n\n✦\n\nВселенная (Боже, Источник Изобилия — выбери близкое обращение),\n\nЯ открываюсь сегодня потоку щедрости и возможностей. Прошу очистить моё сознание от тревоги о будущем и сожалений о прошлом. Наполни моё сердце глубоким доверием, а ум — кристальной ясностью.\n\nНастрой моё внутреннее состояние на вибрацию процветания, где я легко замечаю открывающиеся двери, различаю верные знаки и принимаю точные решения вовремя. Направь мои шаги к делам, проектам и встречам, которые служат благу, приносят честную прибыль и ощущение полноты.\n\nПомоги мне действовать смело, но без суеты, быть восприимчивой, но не пассивной. Пусть моя энергия и намерения притягивают нужные ресурсы, а каждое моё действие создаёт ценность и открывает новые пути для дохода.\n\nЯ благодарю за всё, что имею сейчас, и с радостным ожиданием принимаю всё, что приходит. Я в потоке. Мои решения своевременны. Мои возможности расширяются. Да будет так. И это уже есть."
+            }
+      ],
+      "eveningPrayers": [
+            {
+                  "title": "Молитва на завершение дня",
+                  "text": "Этот день завершается.\nЯ отпускаю всё, что было: дела, слова, встречи, тревоги, усталость.\nЯ отпускаю чужое, лишнее, тяжёлое.\nПусть уходит негатив, который я собрала за день:\nобиды, раздражение, страх, сомнения, чужие взгляды и мысли.\nЯ не несу это в ночь.\n\nЯ прошу очищения — мягкого, глубокого, спокойного.\nПусть свет пройдёт по моему телу, уму и душе\nи смоет всё, что не моё и не от света.\nПусть всё тёмное, разрушительное и чужое\nрастворится и уйдёт.\n\nЯ прошу благоприятного восстановления.\nПусть сон будет глубоким и спокойным.\nПусть тело отдохнёт,\nмысли станут тише, сердце — мягче.\nПусть силы возвращаются легко и естественно.\nПусть утро придёт с обновлением и ясностью.\n\nЯ закрываю этот день с благодарностью.\nЯ принимаю покой, тишину и обновление.\n\nБлагодарю. Да будет так."
+            }
+      ],
+      "themeOffers": {
+            "money": {
+                  "title": "Курс «Про деньги»",
+                  "text": "Эта неделя показала: больше всего сил забирает тема денег. На курсе разбираем корень — откуда напряжение и как его снять.",
+                  "cta": "Узнать о курсе",
+                  "url": "https://t.me/manager_kharu"
+            },
+            "relations": {
+                  "title": "Курс «Про отношения»",
+                  "text": "Твоя горячая тема недели — отношения. На курсе работаем с тем, что мешает близости и спокойствию рядом.",
+                  "cta": "Узнать о курсе",
+                  "url": "https://t.me/manager_kharu"
+            },
+            "trust": {
+                  "title": "Курс «Доверие миру»",
+                  "text": "Всю неделю напряжение держала тема доверия. Этот курс — про опору и умение опереться на жизнь.",
+                  "cta": "Узнать о курсе",
+                  "url": "https://t.me/manager_kharu"
+            },
+            "parents": {
+                  "title": "Личный разбор: родители и род",
+                  "text": "Тема родителей и рода — глубокая, её точнее всего распутать в личной работе.",
+                  "cta": "Записаться на разбор",
+                  "url": "https://t.me/manager_kharu"
+            },
+            "body": {
+                  "title": "Личный разбор: тело и психосоматика",
+                  "text": "Тело всю неделю говорило с тобой. На разборе увидим, о чём именно оно молчит.",
+                  "cta": "Записаться на разбор",
+                  "url": "https://t.me/manager_kharu"
+            },
+            "selfworth": {
+                  "title": "Личный разбор: самоценность",
+                  "text": "Ценность себя — это фундамент. Её стоит проработать в личной работе, глубже практик.",
+                  "cta": "Записаться на разбор",
+                  "url": "https://t.me/manager_kharu"
+            },
+            "boundaries": {
+                  "title": "Личный разбор: границы",
+                  "text": "Границы всю неделю были твоей болью. Разберём, где именно они сдаются, и вернём опору.",
+                  "cta": "Записаться на разбор",
+                  "url": "https://t.me/manager_kharu"
+            },
+            "default": {
+                  "title": "Персональный разбор с психологом",
+                  "text": "Хочешь пройти глубже, чем практики в приложении? Приходи на личный разбор запроса.",
+                  "cta": "Записаться",
+                  "url": "https://t.me/manager_kharu"
+            }
+      },
+      "breathAffirmations": [
+            "Я в безопасности. Я справлюсь с тем, что есть сейчас.",
+            "Я дышу — и с каждым выдохом отпускаю лишнее.",
+            "Я имею право быть спокойной, даже когда не всё решено.",
+            "Я делаю, что могу, и этого достаточно.",
+            "Всё проходит — пройдёт и это. Я остаюсь с собой.",
+            "Я опираюсь на себя. Внутри меня есть тихая сила.",
+            "Мне не нужно спешить. Я иду в своём темпе.",
+            "Я выбираю себя — мягко и без вины.",
+            "Я доверяю жизни то, что не в моих руках.",
+            "Я сильнее, чем кажусь себе в тревоге.",
+            "Каждый вдох возвращает меня в настоящее.",
+            "Я разрешаю себе покой прямо сейчас.",
+            "Я — не мои мысли. Я больше и спокойнее их.",
+            "Я справлялась раньше — справлюсь и теперь.",
+            "Я достаточно. Просто потому что я есть.",
+            "Я отпускаю контроль и позволяю быть тому, что есть.",
+            "Моё тело умеет успокаиваться. Я даю ему время.",
+            "Я иду маленькими шагами — и это движение вперёд."
+      ],
+      "stateAffirmations": {
+            "trevoga": [
+                  "Я в безопасности. Прямо сейчас, в этой точке, мне ничего не угрожает.",
+                  "Тревога — про будущее, которого ещё нет. Я возвращаюсь в настоящее.",
+                  "Я дышу медленно, и с каждым выдохом тело отпускает напряжение.",
+                  "Мои стопы на земле. У меня есть опора.",
+                  "Я справлюсь с тем, что придёт, — когда оно придёт, а не раньше.",
+                  "Мне не нужно всё контролировать, чтобы быть в порядке.",
+                  "Я больше своей тревоги. Она проходит через меня, но она — не я.",
+                  "Здесь и сейчас со мной всё хорошо.",
+                  "Я отпускаю то, на что не могу повлиять.",
+                  "Моё дыхание — якорь, который всегда со мной.",
+                  "Я умею успокаиваться. Я делала это раньше.",
+                  "Каждый длинный выдох включает во мне покой.",
+                  "Я разрешаю себе не знать, чем всё закончится.",
+                  "То, что я чувствую, — временно. Это пройдёт.",
+                  "Я в безопасности в своём теле.",
+                  "Мне можно замедлиться.",
+                  "Я выбираю доверие вместо контроля.",
+                  "Мысли о худшем — не пророчество, а просто мысли.",
+                  "Я возвращаю внимание в тело: оно всегда в настоящем.",
+                  "Я держу себя так же бережно, как держала бы ребёнка.",
+                  "Тревога хочет меня защитить. Спасибо, я услышала — дальше я сама.",
+                  "Я в порядке, даже когда не всё решено.",
+                  "Мир не рухнет, если я выдохну.",
+                  "Я имею право на покой прямо сейчас.",
+                  "Моё тело умеет расслабляться, и я даю ему время.",
+                  "Я делаю один шаг за раз.",
+                  "Мне не нужно бежать впереди себя.",
+                  "Я замечаю: вокруг меня спокойно.",
+                  "Я опираюсь на то, что реально, а не на то, что придумал страх.",
+                  "Спокойствие живёт во мне, и я возвращаюсь к нему.",
+                  "Я разрешаю телу быть мягким.",
+                  "Я в настоящем, и в настоящем я в безопасности.",
+                  "Всё, что мне нужно решить, я решу вовремя.",
+                  "Я дышу — значит, я живу, и этого достаточно, чтобы начать успокаиваться.",
+                  "Я отпускаю завтрашний день до завтра.",
+                  "Я — надёжная опора для самой себя.",
+                  "Тревога уходит, когда я возвращаюсь в тело.",
+                  "Мне можно чувствовать себя спокойно, даже если вокруг суета.",
+                  "Я сильнее, чем кажусь себе в этот момент.",
+                  "Я замедляю дыхание — и замедляется всё внутри."
+            ],
+            "pustota": [
+                  "Пустота — это не поломка, это пространство, которое ждёт наполнения.",
+                  "Я возвращаюсь к себе с теплом, а не с требованием.",
+                  "Мне не нужно срочно быть наполненной. Я разрешаю себе паузу.",
+                  "Я спрашиваю тихо: чего я себе давно не давала? — и слышу ответ.",
+                  "Я имею право чувствовать пустоту, не убегая от неё.",
+                  "Внутри меня есть тихий источник, и я к нему возвращаюсь.",
+                  "Я наполняю себя тем, что важно мне, а не тем, что нужно другим.",
+                  "Мне можно жить не только из «надо».",
+                  "Я разрешаю себе хотеть.",
+                  "Я нежна к себе в этой тишине.",
+                  "Пустота показывает, где я давно себя не слышала. Я слушаю.",
+                  "Я даю себе то, чего ждала от других.",
+                  "Мне можно отдыхать без вины.",
+                  "Я возвращаю себе вкус к простым вещам.",
+                  "Внутри тишины рождается моё настоящее желание.",
+                  "Я — не пустой сосуд, я — почва, в которой зреет новое.",
+                  "Я разрешаю себе не знать, чего хочу, и мягко искать.",
+                  "Моя ценность не исчезает, когда я ничего не чувствую.",
+                  "Я наполняюсь изнутри, а не снаружи.",
+                  "Мне можно замедлиться и просто быть с собой.",
+                  "Я слышу свои тихие желания и отношусь к ним серьёзно.",
+                  "Пустота — это выдох перед новым вдохом жизни.",
+                  "Я дарю себе заботу, которую заслуживаю.",
+                  "Я имею право на смысл, который важен именно мне.",
+                  "Я возвращаю себе то, что растворилось в делах и других людях.",
+                  "Мне не нужно быть полезной, чтобы быть ценной.",
+                  "Я разрешаю себе радость без причины.",
+                  "Я мягко спрашиваю себя: что меня оживляет?",
+                  "Я наполняю день хотя бы одной вещью для себя.",
+                  "Тишина внутри — не враг, а место встречи с собой.",
+                  "Я достаточно интересна себе самой.",
+                  "Я разрешаю себе чувствовать медленно.",
+                  "Я возвращаю тепло туда, где давно был холод обязанностей.",
+                  "Мне можно жить не на автопилоте.",
+                  "Я выбираю то, что наполняет, а не только то, что положено.",
+                  "Я имею право на своё «хочу».",
+                  "Пустота уходит, когда я начинаю слышать себя.",
+                  "Я — живая, даже когда внутри тихо.",
+                  "Я даю себе паузу без чувства, что теряю время.",
+                  "Я возвращаю в жизнь то, что делает её моей."
+            ],
+            "zlost": [
+                  "Моя злость показывает, где нарушили мою границу.",
+                  "Я имею право злиться. Это не делает меня плохой.",
+                  "Злость — это сила, которая защищает моё «важно».",
+                  "Я слышу свою злость, а не гашу её.",
+                  "Мне можно сказать «нет» без вины.",
+                  "Я имею право защищать своё.",
+                  "Моя злость — это карта: она показывает мои ценности.",
+                  "Я не обязана быть удобной.",
+                  "Я возвращаю себе право на границы.",
+                  "Я уважаю свой гнев как сигнал, а не как врага.",
+                  "Мне можно занимать своё место и звучать.",
+                  "Я имею право на свои чувства — все, включая злость.",
+                  "Я перевожу злость в силу, а не в разрушение.",
+                  "Моё «недопустимо» имеет право быть услышанным.",
+                  "Я не проглатываю то, что причиняет мне боль.",
+                  "Я имею право быть собой, даже если это кому-то неудобно.",
+                  "Злость даёт мне энергию отстоять себя.",
+                  "Я говорю о том, что меня задело, спокойно и прямо.",
+                  "Мне не нужно оправдываться за своё «нет».",
+                  "Я уважаю себя достаточно, чтобы обозначить черту.",
+                  "Моя злость — это моя честность перед собой.",
+                  "Я имею право требовать уважения к себе.",
+                  "Я не обязана терпеть то, что разрушает меня.",
+                  "Я возвращаю себе голос.",
+                  "Мне можно быть неудобной ради себя.",
+                  "Я слышу, что стоит за моей злостью, и забочусь об этом.",
+                  "Я имею право на свои желания и своё пространство.",
+                  "Злость подсказывает, где я предаю себя. Я перестаю.",
+                  "Я ставлю границу не из ненависти, а из уважения к себе.",
+                  "Мне можно защищать свои интересы.",
+                  "Я не отвечаю за чужие чувства о моём «нет».",
+                  "Я имею право быть сильной и злой, и всё ещё доброй.",
+                  "Моя злость — это моя жизненная энергия.",
+                  "Я выбираю выразить, а не подавить.",
+                  "Я достойна того, чтобы со мной считались.",
+                  "Мне можно быть в контакте со своим гневом безопасно.",
+                  "Я превращаю злость в ясное действие.",
+                  "Я не позволяю продавливать себя.",
+                  "Моя граница — это акт любви к себе.",
+                  "Я имею право сказать: со мной так нельзя."
+            ],
+            "szhatie": [
+                  "Я разрешаю телу отпустить то, что оно держит.",
+                  "Мне не нужно нести всё на своих плечах.",
+                  "Я делаю длинный выдох — и напряжение уходит.",
+                  "Тело держит то, что я не отпускаю. Я отпускаю.",
+                  "Я расслабляю челюсть, плечи, живот.",
+                  "Мне можно перестать держать оборону.",
+                  "Я отпускаю контроль над тем, что мне не подвластно.",
+                  "Моё тело в безопасности, ему можно расслабиться.",
+                  "Я разжимаю кулаки — жизнь удержит меня сама.",
+                  "Я отпускаю на один выдох больше, чем держу.",
+                  "Мне не нужно быть напряжённой, чтобы справляться.",
+                  "Я разрешаю мышцам стать мягкими.",
+                  "Я складываю груз у двери — он подождёт до завтра.",
+                  "Я мягко отпускаю то, что сжимало меня весь день.",
+                  "Мне можно быть расслабленной и в то же время сильной.",
+                  "Я доверяю телу его умение отпускать.",
+                  "Я перестаю держать то, что давно можно отпустить.",
+                  "Каждый выдох делает меня мягче.",
+                  "Я разрешаю себе не быть всё время начеку.",
+                  "Моё тело умеет расслабляться, и я даю ему это.",
+                  "Я отпускаю ожидания — свои и чужие.",
+                  "Мне можно опустить плечи.",
+                  "Я освобождаю живот от сжатия и дышу глубже.",
+                  "Я отпускаю прошлое, которое сжимает меня сейчас.",
+                  "Мне не нужно контролировать каждую мелочь.",
+                  "Я мягко возвращаю телу свободу.",
+                  "Я разрешаю себе быть, а не только держаться.",
+                  "Напряжение — не моя опора. Опора — моё дыхание.",
+                  "Я отпускаю то, что уже случилось.",
+                  "Мне можно расслабиться, и мир не рухнет.",
+                  "Я даю телу сигнал: держать больше не нужно.",
+                  "Я разжимаю то, что сжалось от страха.",
+                  "Я отпускаю борьбу и выбираю поток.",
+                  "Моё тело — не крепость, ему можно раскрыться.",
+                  "Я мягко отпускаю каждую зажатую мышцу.",
+                  "Мне можно довериться и ослабить хватку.",
+                  "Я отпускаю всё, что не в моих руках.",
+                  "Я разрешаю себе мягкость.",
+                  "Я делаю выдох длиннее вдоха — и отпускаю.",
+                  "Мне не нужно держать весь мир, чтобы он не упал."
+            ],
+            "strah": [
+                  "Страх — это память, а не факт.",
+                  "Я в безопасности здесь и сейчас.",
+                  "Взрослая я сильнее, чем маленькая часть, которая боится.",
+                  "Я кладу руку на грудь и говорю себе: я рядом.",
+                  "Я умею защитить себя.",
+                  "То, чего я боюсь, чаще всего не случается.",
+                  "Я больше своего страха.",
+                  "Я дышу, и страх становится меньше.",
+                  "Мне безопасно чувствовать и безопасно идти вперёд.",
+                  "Я — надёжная опора для себя.",
+                  "Мой страх хочет меня уберечь. Спасибо. Дальше я сама.",
+                  "Я справлялась и раньше. Справлюсь и теперь.",
+                  "Я могу бояться и всё равно делать.",
+                  "Я в безопасности в своём теле и в этом моменте.",
+                  "Смелость — это не отсутствие страха, а шаг рядом с ним.",
+                  "Я успокаиваю в себе того, кто испуган.",
+                  "Я взрослая, и у меня есть силы.",
+                  "Мне можно опереться на себя.",
+                  "Я отделяю реальную угрозу от старой памяти.",
+                  "Я в безопасности. Меня держит жизнь.",
+                  "Я говорю своему страху: я тебя слышу, и я справлюсь.",
+                  "Мир не так опасен, как рисует страх.",
+                  "Я иду вперёд маленькими шагами.",
+                  "Я доверяю себе прожить то, что придёт.",
+                  "Моя сила больше моего страха.",
+                  "Мне безопасно быть собой.",
+                  "Я успокаиваю своё тело дыханием.",
+                  "Я умею позаботиться о себе в любой ситуации.",
+                  "Страх приходит и уходит, а я остаюсь.",
+                  "Я выбираю доверие вместо ужаса.",
+                  "Я в безопасности настолько, чтобы сделать шаг.",
+                  "Я обнимаю в себе испуганного ребёнка и говорю: ты не один.",
+                  "Мне можно чувствовать страх и не подчиняться ему.",
+                  "Я — взрослая, я решаю, как поступить.",
+                  "Я сильнее, чем думаю в минуту страха.",
+                  "Страх — не приговор, а всего лишь чувство.",
+                  "Я доверяю жизни и себе.",
+                  "Мне безопасно расти через новое.",
+                  "Я справлюсь с тем, что вызывает страх.",
+                  "Я возвращаю себе ощущение опоры."
+            ],
+            "vina": [
+                  "Я сделала, что могла, из того состояния, в котором была.",
+                  "Этого достаточно.",
+                  "Вина чаще про чужие правила, чем про мой реальный вред.",
+                  "Я имею право быть неидеальной.",
+                  "Я не обязана быть удобной для всех.",
+                  "Я разделяю: причинила я вред — или просто не совпала с ожиданиями.",
+                  "Я прощаю себя за то, что была человеком.",
+                  "Мне можно ошибаться и оставаться хорошей.",
+                  "Я имею право заботиться о себе.",
+                  "Я не отвечаю за чувства всех вокруг.",
+                  "Я на своей стороне.",
+                  "Мне можно ставить себя на первое место без вины.",
+                  "Я отпускаю вину, которая мне не принадлежит.",
+                  "Я достаточно хороша, даже когда не идеальна.",
+                  "Я разрешаю себе быть живой, а не безупречной.",
+                  "Моя ценность не падает от одной ошибки.",
+                  "Я имею право сказать «нет» без чувства вины.",
+                  "Я прощаю себя так же, как простила бы близкого.",
+                  "Мне можно не оправдывать чужие ожидания.",
+                  "Я забочусь о себе — это не эгоизм, а зрелость.",
+                  "Я отпускаю груз чужих правил.",
+                  "Я имею право на отдых без вины.",
+                  "Я делаю выбор в свою пользу и не наказываю себя за это.",
+                  "Мне можно быть несовершенной и любимой.",
+                  "Я перестаю извиняться за то, что берегу себя.",
+                  "Я имею право на свои желания.",
+                  "Вина не делает меня лучше — доброта к себе делает.",
+                  "Я разрешаю себе прощение.",
+                  "Я — не должна всем и за всё.",
+                  "Мне можно жить свою жизнь, а не жить для всех.",
+                  "Я отпускаю вину и оставляю себе урок.",
+                  "Я имею право менять решения.",
+                  "Я хорошая, даже если кому-то не угодила.",
+                  "Мне можно быть на своей стороне, даже если это кого-то расстроит.",
+                  "Я прощаю себе прошлое.",
+                  "Я делаю, что в моих силах, и отпускаю остальное.",
+                  "Я имею право на ошибку.",
+                  "Мне можно заботиться о себе прежде, чем о других.",
+                  "Я отпускаю вину за то, что не могла контролировать.",
+                  "Я достойна доброты — в первую очередь своей."
+            ],
+            "rasshirenie": [
+                  "Из расширения я вижу больше вариантов, а не одну узкую дверь.",
+                  "Я замечаю, как во мне становится больше воздуха.",
+                  "Моя жизнь полна открывающихся дверей.",
+                  "Я открыта тому хорошему, что идёт ко мне.",
+                  "Я в потоке, и он несёт меня в нужную сторону.",
+                  "Мне доступно больше, чем я привыкла думать.",
+                  "Я расширяюсь навстречу возможностям.",
+                  "Я позволяю жизни удивлять меня приятным.",
+                  "Из простора внутри рождаются лёгкие решения.",
+                  "Я вижу знаки и доверяю им.",
+                  "Мир щедр ко мне.",
+                  "Я разрешаю себе мечтать шире.",
+                  "Во мне достаточно места для нового.",
+                  "Я замечаю возможности там, где раньше видела стены.",
+                  "Я открыта изобилию во всех его формах.",
+                  "Моя грудь раскрыта, дыхание свободно, жизнь течёт.",
+                  "Я расту и позволяю себе занимать больше пространства.",
+                  "Я доверяю, что для меня уже готовы нужные пути.",
+                  "Я впускаю в жизнь лёгкость.",
+                  "Из этого состояния я действую свободно и точно.",
+                  "Я — часть большого, щедрого потока жизни.",
+                  "Мне можно хотеть большего и получать.",
+                  "Я открыта новым людям, идеям и путям.",
+                  "Я запоминаю это ощущение простора и возвращаюсь к нему.",
+                  "Возможности приходят ко мне легко и вовремя.",
+                  "Я расширяю границы того, что считаю возможным.",
+                  "Мне доступна свобода выбора.",
+                  "Я доверяю жизни вести меня к лучшему.",
+                  "Во мне много места для радости.",
+                  "Я вижу пространство вариантов, а не тупик.",
+                  "Я открыта принимать хорошее без сопротивления.",
+                  "Я расту туда, где мне просторно и легко.",
+                  "Жизнь поддерживает моё расширение.",
+                  "Я позволяю себе занимать своё место в мире.",
+                  "Мне легко замечать открывающиеся двери.",
+                  "Я — сосуд, готовый принять изобилие.",
+                  "Я дышу глубоко и впускаю простор.",
+                  "Я доверяю, что двигаюсь в верном направлении.",
+                  "Во мне рождаются смелые желания, и я иду за ними.",
+                  "Я открыта чудесам обычного дня."
+            ],
+            "spokoystvie": [
+                  "Спокойствие — моя точка возврата.",
+                  "Я запоминаю телом это состояние покоя.",
+                  "Внутри меня есть дом, и в нём тихо и тепло.",
+                  "Я здесь и сейчас, и мне хорошо.",
+                  "Я — тихий центр в любой ситуации.",
+                  "Мой покой — это моя сила.",
+                  "Я дышу спокойно и ровно.",
+                  "Я в мире с собой.",
+                  "Спокойствие живёт во мне, и я к нему возвращаюсь.",
+                  "Я замечаю, где в теле мягко и тепло.",
+                  "Мне не нужно спешить.",
+                  "Я в безопасности и в покое.",
+                  "Этот покой — мой, и он всегда со мной.",
+                  "Я благодарна за этот тихий момент.",
+                  "Я позволяю себе просто быть.",
+                  "Внутри меня тишина, в которой я отдыхаю.",
+                  "Я ощущаю опору и мягкость одновременно.",
+                  "Мне легко в этой минуте.",
+                  "Я — спокойствие, которое ищу.",
+                  "Я доверяю жизни и отдыхаю в этом доверии.",
+                  "Мой ум тих, моё сердце спокойно.",
+                  "Я запоминаю, как это — быть в мире с собой.",
+                  "Я дышу, и с каждым вдохом углубляется покой.",
+                  "Мне хорошо здесь, где я есть.",
+                  "Я — якорь спокойствия для самой себя.",
+                  "Я благодарна за то, что имею сейчас.",
+                  "Покой — моё естественное состояние.",
+                  "Я отдыхаю в настоящем моменте.",
+                  "Внутри меня достаточно тишины.",
+                  "Я в ладу с собой и с жизнью.",
+                  "Мне спокойно и безопасно.",
+                  "Я ценю эту тишину внутри.",
+                  "Я возвращаюсь к покою так же легко, как дышу.",
+                  "Всё, что мне нужно, есть во мне.",
+                  "Я мягко присутствую в своей жизни.",
+                  "Я замечаю красоту простого мгновения.",
+                  "Мой покой не зависит от обстоятельств.",
+                  "Я — тихая гавань.",
+                  "Я благодарна своему телу за это спокойствие.",
+                  "Мне легко дышать и легко быть."
+            ],
+            "podyom": [
+                  "На подъёме я делаю шаг к тому, что откладывала.",
+                  "Моя энергия работает на мою жизнь.",
+                  "Я использую эту силу, пока она есть.",
+                  "Я двигаюсь вперёд легко и точно.",
+                  "Я способна на большее, чем думала.",
+                  "Я делаю, и у меня получается.",
+                  "Я на волне, и я держу её.",
+                  "Мне легко начинать.",
+                  "Я направляю энергию в то, что важно мне.",
+                  "Я — сила в движении.",
+                  "Я делаю один смелый шаг прямо сейчас.",
+                  "Я доверяю своей энергии и своему порыву.",
+                  "Из подъёма рождаются мои лучшие действия.",
+                  "Я говорю жизни «да».",
+                  "Я уверена в себе и своих силах.",
+                  "Я превращаю вдохновение в дело.",
+                  "Мне по силам то, что я задумала.",
+                  "Я иду вперёд с радостью.",
+                  "Я — автор своей жизни.",
+                  "Я использую момент, а не откладываю его.",
+                  "Моя энергия притягивает нужное.",
+                  "Я действую из радости, а не из страха.",
+                  "Я смелая и живая.",
+                  "Я делаю то, что давно хотела.",
+                  "Я на подъёме, и мне всё по плечу.",
+                  "Я двигаюсь к своей мечте уже сегодня.",
+                  "Я доверяю своему импульсу к жизни.",
+                  "Мне легко и радостно быть в действии.",
+                  "Я — энергия, которая создаёт.",
+                  "Я делаю шаг, и открывается путь.",
+                  "Я уверенно иду своей дорогой.",
+                  "Я использую подъём, чтобы сдвинуть важное.",
+                  "Мне можно хотеть многого и идти к этому.",
+                  "Я — в потоке действия и радости.",
+                  "Я превращаю силу в результат.",
+                  "Я смело берусь за новое.",
+                  "Моя энергия — топливо для моей жизни.",
+                  "Я делаю, пока горит.",
+                  "Я верю в себя и действую.",
+                  "Я на подъёме, и это моё время."
+            ]
+      },
+      "stateBreath": {
+            "trevoga": [
+                  {
+                        "title": "Ровный якорь",
+                        "text": "Вдох носом на 4, выдох носом на 6 — выдох чуть длиннее вдоха, без усилия. 6–8 кругов. Пока считаешь, тревоге не за что цепляться."
+                  },
+                  {
+                        "title": "Волна в животе",
+                        "text": "Ладонь на живот. Вдох — живот поднимается, выдох — опадает, грудь почти не двигается. Медленно, как волна, 10 кругов. Возвращает из головы обратно в тело."
+                  },
+                  {
+                        "title": "Тишина на минуту",
+                        "text": "Закрой глаза. Вдох на 4, выдох на 6, и на каждом выдохе мысленно скажи «тихо». Две минуты. Одна простая точка опоры для перегруженной головы."
+                  },
+                  {
+                        "title": "Четыре-семь-восемь",
+                        "text": "Вдох на 4, пауза на 7, выдох на 8. Всего 4 круга. Если пауза длинна — сократи до 4–5. Самое тормозящее дыхание, хорошо перед сном. (Если беременна или есть вопросы с сердцем и давлением — не задерживай дыхание, просто дыши ровно 4–6.)"
+                  }
+            ],
+            "strah": [
+                  {
+                        "title": "Пять-восемь",
+                        "text": "Вдох на 5, выдох на 8, мягко, через нос или чуть приоткрытый рот. 6 кругов. Долгий выдох — сигнал телу: опасности нет, можно отпустить."
+                  },
+                  {
+                        "title": "Дыхание в ладони",
+                        "text": "Сложи ладони лодочкой у лица и дыши в них медленно, выдох длиннее вдоха. Не вдыхай побольше — наоборот, меньше и медленнее. Две минуты, пока не отпустит."
+                  },
+                  {
+                        "title": "Здесь и сейчас",
+                        "text": "Вдох на 4, выдох на 4. На выдохах по очереди отмечай: что вижу, что слышу, что чувствую телом. 5 кругов — и ты снова в настоящем."
+                  }
+            ],
+            "zlost": [
+                  {
+                        "title": "Сброс на «ха»",
+                        "text": "Глубокий вдох носом — и резкий выдох ртом со звуком «ха-а», будто выдыхаешь жар. Плечи вниз. 5 раз. Злость выходит через тело, а не через слова, о которых пожалеешь."
+                  },
+                  {
+                        "title": "Охлаждающее",
+                        "text": "Сожми зубы и вдыхай сквозь них, будто тянешь воздух через соломинку, — выдох спокойно через нос. 6–8 кругов. Буквально снижает внутренний градус."
+                  },
+                  {
+                        "title": "Отпустить с выдохом",
+                        "text": "Вдох — а на выдохе чуть расслабь грудь, будто ослабляешь сжатый внутри кулак. 8 кругов. Ты не давишь злость — ты перестаёшь её держать."
+                  }
+            ],
+            "szhatie": [
+                  {
+                        "title": "Выдох-расслабление",
+                        "text": "Вдох — и на каждом выдохе отпускай одну зону по очереди: лоб, челюсть, плечи, живот. 8 выдохов. Тело расслабляется именно на выдохе — используем это прицельно."
+                  },
+                  {
+                        "title": "Физиологический вздох",
+                        "text": "Вдох носом — сразу короткий второй вдох-добор сверху — и длинный медленный выдох ртом. 3–5 раз. Самый быстрый способ сбросить зажим за минуту."
+                  },
+                  {
+                        "title": "Отпустить челюсть",
+                        "text": "Вдох — на выдохе чуть приоткрой рот, урони нижнюю челюсть, язык мягкий. 6 кругов. Отпускает челюсть — отпускает и голова."
+                  },
+                  {
+                        "title": "Замедление",
+                        "text": "Вдох на 4, выдох на 6, пауза на 2 — и не спеши начинать новый вдох. 8 кругов. Пауза после выдоха разжимает и возвращает тебе темп."
+                  }
+            ],
+            "pustota": [
+                  {
+                        "title": "Дыхание пробуждения",
+                        "text": "Вдох носом на 6, полный, до низа живота — выдох свободный на 3, без усилия. Акцент на вдохе, 8 кругов. Длинный вдох мягко будит нервную систему."
+                  },
+                  {
+                        "title": "Три ступени",
+                        "text": "Вдыхай в три коротких добора — вдох-вдох-вдох, наполняя грудь доверху, — потом один спокойный выдох. 6 кругов. Поднимает энергию без резкости."
+                  },
+                  {
+                        "title": "Вздох облегчения",
+                        "text": "Вдох носом — и выдох ртом со свободным вздохом «эх-х», будто что-то отпускаешь. 6 раз. Вздох — врождённый способ тела разрядить накопленное."
+                  },
+                  {
+                        "title": "Рука на сердце",
+                        "text": "Ладонь на грудь. Дыши обычно и чувствуй под рукой, как поднимается и опадает грудная клетка. Ничего не меняй — просто побудь рядом с собой. Две минуты."
+                  },
+                  {
+                        "title": "Возврат в тело",
+                        "text": "Ладонь на живот, вторая на грудь. Дыши так, чтобы двигалась только нижняя ладонь. 10 кругов. Простое «я дышу, я здесь, я в теле»."
+                  }
+            ],
+            "vina": [
+                  {
+                        "title": "Мягкое дыхание",
+                        "text": "Вдох на 4, выдох на 6, и на выдохе чуть отпусти живот, расслабь его. 8 кругов. Вина держит в напряжении — ты разрешаешь себе не сжиматься."
+                  },
+                  {
+                        "title": "Дыхание в опору",
+                        "text": "Почувствуй стопы на полу. Вдох — веди воздух вниз, до самых стоп, выдох — оттуда же. 8 кругов. Возвращает на землю, в опору."
+                  }
+            ],
+            "rasshirenie": [
+                  {
+                        "title": "Дыхание радости",
+                        "text": "Вдох носом, полный, в грудь — и на выдохе мягко улыбнись, дай теплу разлиться. Не спеши дальше, побудь в этом. 6 кругов. Радость легко пролетает мимо — так ты её удерживаешь."
+                  },
+                  {
+                        "title": "Тёплый выдох",
+                        "text": "Спокойный вдох на 4, мягкий выдох на 6, и на выдохе вспомни одно, за что сейчас тепло. 6 кругов. Дыхание закрепляет это состояние в теле."
+                  },
+                  {
+                        "title": "Центр",
+                        "text": "Вдох — представь, что дышишь в точку чуть ниже пупка, в свой центр. Выдох оттуда же. Ровно, 5 на 5, 8 кругов. Ощути внутри стержень."
+                  }
+            ],
+            "podyom": [
+                  {
+                        "title": "Дыхание радости",
+                        "text": "Полный вдох в грудь — и на выдохе улыбнись, дай энергии разойтись по телу. 6 кругов. Запомни телом этот подъём — к нему можно возвращаться."
+                  },
+                  {
+                        "title": "Дыхание перед выходом",
+                        "text": "Вдох на 4, пауза на 4, выдох на 4, пауза на 4 — квадрат, спина прямая. 4 круга. Подъём — это энергия; ты не гасишь её, а собираешь в точку."
+                  }
+            ],
+            "spokoystvie": [
+                  {
+                        "title": "Ровное сердце",
+                        "text": "Вдох на 5, выдох на 5, ровно, без пауз, как маятник. 3–5 минут. Этот ритм выравнивает сердце и держит тебя в покое."
+                  },
+                  {
+                        "title": "Три спокойных вдоха",
+                        "text": "Просто три медленных вдоха и выдоха, выдох чуть длиннее. Всё. Минимальная практика, чтобы побыть в этом покое ещё немного."
+                  },
+                  {
+                        "title": "Центр",
+                        "text": "Вдох — дыши в точку чуть ниже пупка, в свой центр, выдох оттуда же. Ровно, 5 на 5, 8 кругов. Почувствуй внутри опору."
+                  }
+            ]
+      }
+};
+
+    var DATA = null;
+    var pick = { stateId: null, themeId: null }; // выбор в текущей отметке
+    var todayEntry = null; // сегодняшняя отметка
+    var entries = [];       // все отметки (источник правды)
+    var isDemo = true;      // true = демо-данные (нет сохранения), false = реальные отметки пользователя
+    var diaryReady = false;
+    var diaryReadable = false;
+    var savingMark = false;
+    var diaryReadError = 'Не удалось прочитать дневник. Открой приложение заново, чтобы добавить отметку.';
+    var STORAGE_KEY = 'baro_entries';
+    var MARK_PREFIX = 'baro_mark_';
+    var VARIANTS_KEY = 'baro_variants';
+    var variantState = {}; // themeId -> индекс последнего показанного варианта
+    var RAZBOR_KEY = 'baro_razbor';
+    var lastRazborDate = null; // дата последнего показанного недельного разбора
+    var WEEK_DAYS = 7;
+    var HABITS_KEY = 'baro_habits';
+    var habitData = {}; // { 'YYYY-MM-DD': { habitId: true } }
+    var WORDS_KEY = 'baro_words';
+    var wordData = {}; // { 'YYYY-MM-DD': { word, note } } — слова дня, которые пишет пользователь
+
+    // Адрес бота для обезличенной статистики. Пусто = ничего не отправляется.
+    // После деплоя бота вписать сюда: 'https://<домен-бота>/event'
+    var BACKEND_URL = '';
+
+    // ---------- Загрузка данных с антикешем ----------
+    function loadData() {
+      fetch('data.json?v=' + Date.now(), { cache: 'no-store' })
+        .then(function (r) { if (!r.ok) throw new Error('bad status'); return r.json(); })
+        .then(function (json) { DATA = json; initEntries(render); })
+        .catch(function () {
+          DATA = FALLBACK;
+          showNotice('Показан демо-режим: данные загружены из встроенного примера.');
+          initEntries(render);
+        });
+    }
+
+    // ---------- Инициализация отметок ----------
+    // В Telegram (CloudStorage доступен) — реальные сохранённые отметки, начинаем с пустого.
+    // Вне Telegram (превью/браузер) — демо-данные, чтобы экран был живым.
+    function initEntries(cb) {
+      if (!tg || (!tg.initData && (!tg.platform || tg.platform === 'unknown'))) {
+        isDemo = true;
+        entries = (DATA.demoEntries || []).slice();
+        afterInit(cb);
+        return;
+      }
+      isDemo = false;
+      readDiary(tg.CloudStorage).then(function (history) {
+        entries = history;
+        diaryReadable = true;
+      }).catch(function () {
+        diaryReadable = false;
+        showNotice(diaryReadError);
+      }).then(function () { afterInit(cb); });
+    }
+
+    function storageCall(store, method, args) {
+      return new Promise(function (resolve, reject) {
+        var timer = setTimeout(function () { reject(new Error('Storage timeout')); }, 15000);
+        try {
+          store[method].apply(store, args.concat(function (error, value) {
+            clearTimeout(timer);
+            if (error) reject(new Error('Storage error'));
+            else resolve(value);
+          }));
+        } catch (error) {
+          clearTimeout(timer);
+          reject(error);
+        }
+      });
+    }
+
+    async function readDiary(store) {
+      var keys = await storageCall(store, 'getKeys', []);
+      var raw = await storageCall(store, 'getItem', [STORAGE_KEY]);
+      var history = raw ? JSON.parse(raw) : [];
+      function valid(entry) { return entry && typeof entry.date === 'string'; }
+      if (!Array.isArray(history) || !history.every(valid)) throw new Error('Invalid diary');
+      var marks = keys.filter(function (key) { return key.indexOf(MARK_PREFIX) === 0; }).sort();
+      for (var i = 0; i < marks.length; i += 32) {
+        var batch = marks.slice(i, i + 32);
+        var values = await storageCall(store, 'getItems', [batch]);
+        batch.forEach(function (key) {
+          var entry = JSON.parse(values[key]);
+          if (!valid(entry)) throw new Error('Invalid mark');
+          history.push(entry);
+        });
+      }
+      if (marks.length) history.sort(function (a, b) {
+        return a.date.localeCompare(b.date) || (a.ts || 0) - (b.ts || 0);
+      });
+      return history;
+    }
+
+    function afterInit(cb) {
+      diaryReady = true;
+      var t = today();
+      todayEntry = null;
+      for (var i = 0; i < entries.length; i++) if (entries[i].date === t) todayEntry = entries[i];
+      loadVariants();
+      loadRazbor();
+      loadHabits();
+      loadWords();
+      cb();
+    }
+
+    // ---------- Дисциплина: трекер привычек ----------
+    function loadHabits() {
+      var cs = tg && tg.CloudStorage && typeof tg.CloudStorage.getItem === 'function' ? tg.CloudStorage : null;
+      if (!cs) { habitData = {}; return; }
+      try {
+        cs.getItem(HABITS_KEY, function (err, val) {
+          if (!err && val) { try { habitData = JSON.parse(val) || {}; } catch (e) { habitData = {}; } }
+        });
+      } catch (e) {}
+    }
+    function persistHabits() {
+      if (isDemo) return;
+      var cs = tg && tg.CloudStorage && typeof tg.CloudStorage.setItem === 'function' ? tg.CloudStorage : null;
+      if (!cs) return;
+      try { cs.setItem(HABITS_KEY, JSON.stringify(habitData), function () {}); } catch (e) {}
+    }
+    function habitsFor(dateStr) { return habitData[dateStr] || {}; }
+    function openDiscipline() { renderDiscipline(); go('discipline'); }
+    function renderDiscipline() {
+      var disc = (DATA && DATA.discipline) || { intro: '', habits: [] };
+      document.getElementById('discIntro').textContent = disc.intro || '';
+      var habits = disc.habits || [];
+      var t = today();
+      var doneToday = habitsFor(t);
+      var doneCount = 0;
+
+      var list = document.getElementById('habitList');
+      list.innerHTML = '';
+      habits.forEach(function (h) {
+        var on = !!doneToday[h.id];
+        if (on) doneCount++;
+        var el = document.createElement('div');
+        el.className = 'habit' + (on ? ' done' : '');
+        el.innerHTML = '<span class="h-em">' + (h.emoji || '•') + '</span>' +
+                       '<span class="h-label">' + esc(h.label) +
+                         (h.why ? '<span class="h-why">' + esc(h.why) + '</span>' : '') +
+                       '</span>' +
+                       '<span class="h-box">✓</span>';
+        el.onclick = function () { toggleHabit(h.id); };
+        list.appendChild(el);
+      });
+
+      document.getElementById('discCount').textContent = doneCount + ' / ' + habits.length;
+
+      // недельная полоса: точка «горит», если в тот день отмечена хотя бы одна привычка
+      var dots = '';
+      for (var i = 6; i >= 0; i--) {
+        var d = new Date(); d.setDate(d.getDate() - i);
+        var ds = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        var any = Object.keys(habitsFor(ds)).length > 0;
+        dots += '<div class="dot' + (any ? ' on' : '') + '"></div>';
+      }
+      document.getElementById('discWeek').innerHTML = dots;
+
+      // серия дисциплины
+      var streak = computeDiscStreak();
+      var se = document.getElementById('discStreak');
+      se.textContent = streak > 0
+        ? ('🔥 Серия дисциплины: ' + streak + ' ' + plural(streak, ['день', 'дня', 'дней']))
+        : 'Начни серию сегодня — отметь хотя бы один шаг.';
+
+      // похвала за полный день
+      var pr = document.getElementById('discPraise');
+      if (habits.length && doneCount === habits.length) {
+        pr.textContent = 'Все шаги сегодня закрыты. Ты дала телу опору — так тревога теряет власть.';
+        pr.classList.remove('hidden');
+      } else {
+        pr.classList.add('hidden');
+      }
+    }
+    function computeDiscStreak() {
+      function ds(dt) { return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0'); }
+      var d = new Date();
+      if (Object.keys(habitsFor(ds(d))).length === 0) d.setDate(d.getDate() - 1);
+      var streak = 0, guard = 0;
+      while (Object.keys(habitsFor(ds(d))).length > 0 && guard < 2000) { streak++; guard++; d.setDate(d.getDate() - 1); }
+      return streak;
+    }
+    function toggleHabit(id) {
+      var t = today();
+      if (!habitData[t]) habitData[t] = {};
+      if (habitData[t][id]) { delete habitData[t][id]; }
+      else { habitData[t][id] = true; }
+      persistHabits();
+      renderDiscipline();
+      try { if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged(); } catch (e) {}
+    }
+
+    // ---------- Ротация вариантов тем ----------
+    function loadVariants() {
+      var cs = tg && tg.CloudStorage && typeof tg.CloudStorage.getItem === 'function' ? tg.CloudStorage : null;
+      if (!cs) return;
+      try {
+        cs.getItem(VARIANTS_KEY, function (err, val) {
+          if (!err && val) { try { variantState = JSON.parse(val) || {}; } catch (e) {} }
+        });
+      } catch (e) {}
+    }
+    function persistVariants() {
+      if (isDemo) return;
+      var cs = tg && tg.CloudStorage && typeof tg.CloudStorage.setItem === 'function' ? tg.CloudStorage : null;
+      if (!cs) return;
+      try { cs.setItem(VARIANTS_KEY, JSON.stringify(variantState), function () {}); } catch (e) {}
+    }
+    // выбирает следующий по кругу вариант для темы (поддерживает и старый формат-объект)
+    function pickThemeContent(hotId) {
+      var arr = (DATA.themeContent && DATA.themeContent[hotId]) || null;
+      if (!arr) return null;
+      if (!Array.isArray(arr)) return arr;
+      if (!arr.length) return null;
+      var last = (typeof variantState[hotId] === 'number') ? variantState[hotId] : -1;
+      var idx = (last + 1) % arr.length;
+      variantState[hotId] = idx;
+      persistVariants();
+      return arr[idx];
+    }
+    // текущий вариант без перелистывания (для повторного открытия в тот же день)
+    function currentThemeContent(hotId) {
+      var arr = (DATA.themeContent && DATA.themeContent[hotId]) || null;
+      if (!arr) return null;
+      if (!Array.isArray(arr)) return arr;
+      if (!arr.length) return null;
+      var idx = (typeof variantState[hotId] === 'number') ? variantState[hotId] : 0;
+      if (idx < 0 || idx >= arr.length) idx = 0;
+      return arr[idx];
+    }
+
+    // ---------- Недельный разбор ----------
+    function loadRazbor() {
+      var cs = tg && tg.CloudStorage && typeof tg.CloudStorage.getItem === 'function' ? tg.CloudStorage : null;
+      if (!cs) return;
+      try { cs.getItem(RAZBOR_KEY, function (err, val) { if (!err && val) lastRazborDate = val; }); } catch (e) {}
+    }
+    function persistRazbor() {
+      if (isDemo) return;
+      var cs = tg && tg.CloudStorage && typeof tg.CloudStorage.setItem === 'function' ? tg.CloudStorage : null;
+      if (!cs) return;
+      try { cs.setItem(RAZBOR_KEY, lastRazborDate, function () {}); } catch (e) {}
+    }
+    function firstEntryDate() {
+      if (!entries || !entries.length) return null;
+      var m = null;
+      for (var i = 0; i < entries.length; i++) if (m === null || entries[i].date < m) m = entries[i].date;
+      return m;
+    }
+    function daysDiff(a, b) {
+      function p(s) { var x = s.split('-'); return Date.UTC(+x[0], +x[1] - 1, +x[2]); }
+      return Math.floor((p(a) - p(b)) / 86400000);
+    }
+
+    // ---------- Сохранение ----------
+    // Обезличенная отметка боту (только состояние+тема, без личных текстов).
+    // Уходит лишь если задан BACKEND_URL и есть подпись Telegram (tg.initData).
+    function sendEvent(stateId, themeId) {
+      if (!BACKEND_URL || isDemo) return;
+      var initData = tg && tg.initData ? tg.initData : '';
+      if (!initData) return;
+      try {
+        fetch(BACKEND_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ initData: initData, stateId: stateId, themeId: themeId })
+        }).catch(function () {});
+      } catch (e) {}
+    }
+
+    function saveMark(entry, done) {
+      if (isDemo) { done(); return; }
+      if (!diaryReadable) { done(diaryReadError); return; }
+      // Отдельный ключ защищает одновременные отметки с разных устройств.
+      async function append() {
+        var random = new Uint32Array(4);
+        window.crypto.getRandomValues(random);
+        var key = MARK_PREFIX + Array.from(random, function (n) {
+          return n.toString(16).padStart(8, '0');
+        }).join('');
+        var raw = JSON.stringify(entry);
+        var store = tg.CloudStorage;
+        var saved = await storageCall(store, 'setItem', [key, raw]);
+        if (saved !== true || await storageCall(store, 'getItem', [key]) !== raw) {
+          throw new Error('Unconfirmed mark');
+        }
+      }
+      append().then(function () { done(); }, function () {
+        diaryReadable = false;
+        done('Сохранение не подтвердилось. Открой приложение заново и проверь последнюю отметку.');
+      });
+    }
+
+    // ---------- Слова дня: хранение ----------
+    function loadWords() {
+      var cs = tg && tg.CloudStorage && typeof tg.CloudStorage.getItem === 'function' ? tg.CloudStorage : null;
+      if (!cs) { wordData = demoWords(); return; } // вне Telegram — демо для предпросмотра
+      try {
+        cs.getItem(WORDS_KEY, function (err, val) {
+          if (!err && val) { try { wordData = JSON.parse(val) || {}; } catch (e) { wordData = {}; } }
+          try { updateWordHome(); } catch (e) {}
+        });
+      } catch (e) {}
+    }
+    function persistWords() {
+      if (isDemo) return;
+      var cs = tg && tg.CloudStorage && typeof tg.CloudStorage.setItem === 'function' ? tg.CloudStorage : null;
+      if (!cs) return;
+      try { cs.setItem(WORDS_KEY, JSON.stringify(wordData), function () {}); } catch (e) {}
+    }
+    function demoWords() {
+      var samples = ['Опора', 'Довольно', 'Мягче', 'Своё', 'Тише', 'Благодарность'];
+      var m = {}, now = new Date();
+      for (var i = 6; i >= 1; i--) {
+        var dd = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+        m[fmtDate(dd)] = { word: samples[(6 - i) % samples.length], note: '' };
+      }
+      return m;
+    }
+
+    function showNotice(msg) {
+      var n = document.getElementById('notice');
+      n.textContent = msg;
+      n.classList.remove('hidden');
+    }
+
+    // ---------- Хелперы ----------
+    function byId(list, id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return null; }
+    function esc(s) { return String(s == null ? '' : s); }
+
+    function fmtDate(dt) {
+      return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+    }
+    function weekEntries() {
+      // все отметки за последние 7 календарных дней (может быть несколько в день)
+      var d = new Date(); d.setDate(d.getDate() - 6);
+      var cut = fmtDate(d);
+      return entries.filter(function (e) { return e.date >= cut; });
+    }
+    function todayEntries() {
+      var t = today();
+      return entries.filter(function (e) { return e.date === t; });
+    }
+    function distinctDates(arr) {
+      var s = {};
+      arr.forEach(function (e) { s[e.date] = 1; });
+      return Object.keys(s);
+    }
+    // преобладающее состояние и самая напряжённая тема по набору отметок
+    function statOf(list) {
+      var sc = {}, tt = {};
+      list.forEach(function (e) {
+        sc[e.stateId] = (sc[e.stateId] || 0) + 1;
+        var s = byId(DATA.states, e.stateId);
+        var w = s ? (s.tension || 1) : 1;
+        tt[e.themeId] = (tt[e.themeId] || 0) + w;
+      });
+      var dom = null, dn = -1; for (var k in sc) if (sc[k] > dn) { dn = sc[k]; dom = k; }
+      var hot = null, hn = -1; for (var t in tt) if (tt[t] > hn) { hn = tt[t]; hot = t; }
+      return { domId: dom, hotId: hot };
+    }
+
+    // ---------- Рендер главного экрана ----------
+    function render() {
+      document.getElementById('appTitle').textContent = DATA.app.title;
+      document.getElementById('appSub').textContent = DATA.app.subtitle;
+      document.getElementById('greetLine').textContent = (DATA.app.greetingName || 'Привет') + '!';
+      document.getElementById('authorFoot').textContent = DATA.app.author || '';
+      updateWordHome();
+
+      var wk = weekEntries();
+      var days = distinctDates(wk).length;
+      var marksToday = todayEntries().length;
+      document.getElementById('streakLine').textContent = days > 0
+        ? ('Ты отмечалась ' + days + ' ' + plural(days, ['день', 'дня', 'дней']) + ' на этой неделе' + (marksToday ? ' · сегодня ' + marksToday + ' ' + plural(marksToday, ['раз', 'раза', 'раз']) : ''))
+        : 'Сделай первую отметку сегодня';
+      document.getElementById('weekCount').textContent = days;
+
+      // точки недели (7) — по дням, где была хотя бы одна отметка
+      var dset = {};
+      wk.forEach(function (e) { dset[e.date] = 1; });
+      var dots = '';
+      for (var i = 6; i >= 0; i--) {
+        var dd = new Date(); dd.setDate(dd.getDate() - i);
+        dots += '<div class="dot' + (dset[fmtDate(dd)] ? ' on' : '') + '"></div>';
+      }
+      document.getElementById('weekDots').innerHTML = dots;
+
+      // офферы
+      var oh = '';
+      (DATA.offers || []).forEach(function (o) {
+        oh += '<div class="offer"><h4>' + esc(o.title) + '</h4><p>' + esc(o.text) + '</p>' +
+              '<a href="' + esc(o.url) + '" target="_blank" onclick="return openLink(\'' + esc(o.url) + '\')">' +
+              esc(o.cta || 'Подробнее') + ' →</a></div>';
+      });
+      document.getElementById('offers').innerHTML = oh;
+
+      renderStateGrid();
+      renderThemeGrid();
+    }
+
+    function plural(n, forms) {
+      var n10 = n % 10, n100 = n % 100;
+      if (n10 === 1 && n100 !== 11) return forms[0];
+      if (n10 >= 2 && n10 <= 4 && (n100 < 10 || n100 >= 20)) return forms[1];
+      return forms[2];
+    }
+
+    function renderStateGrid() {
+      var g = document.getElementById('stateGrid');
+      g.innerHTML = '';
+      DATA.states.forEach(function (s) {
+        var el = document.createElement('div');
+        el.className = 'chip' + (pick.stateId === s.id ? ' sel' : '');
+        el.innerHTML = '<span class="em">' + s.emoji + '</span><span>' + esc(s.label) + '</span>';
+        el.onclick = function () { pick.stateId = s.id; renderStateGrid(); setTimeout(function () { go('theme'); }, 160); };
+        g.appendChild(el);
+      });
+    }
+
+    function renderThemeGrid() {
+      var g = document.getElementById('themeGrid');
+      g.innerHTML = '';
+      DATA.themes.forEach(function (t) {
+        var el = document.createElement('div');
+        el.className = 'chip' + (pick.themeId === t.id ? ' sel' : '');
+        el.innerHTML = '<span class="em">' + t.emoji + '</span><span>' + esc(t.label) + '</span>';
+        el.onclick = function () {
+          if (savingMark) return;
+          pick.themeId = t.id; renderThemeGrid();
+          var b = document.getElementById('confirmMark');
+          b.disabled = false; b.style.opacity = '1';
+        };
+        g.appendChild(el);
+      });
+    }
+
+    // ---------- Навигация ----------
+    function go(name) {
+      if (savingMark) return;
+      var views = document.querySelectorAll('.view');
+      for (var i = 0; i < views.length; i++) views[i].classList.remove('active');
+      document.getElementById('view-' + name).classList.add('active');
+      window.scrollTo(0, 0);
+    }
+
+    function startMark() {
+      if (!diaryReady) { showNotice('Дневник загружается. Попробуй ещё раз через несколько секунд.'); return; }
+      if (!isDemo && !diaryReadable) { showNotice(diaryReadError); return; }
+      pick = { stateId: null, themeId: null };
+      var b = document.getElementById('confirmMark');
+      b.disabled = true; b.style.opacity = '.5';
+      renderStateGrid(); renderThemeGrid();
+      go('state');
+    }
+
+    function finishMark() {
+      if (savingMark || !pick.stateId || !pick.themeId) return;
+      var entry = { date: today(), stateId: pick.stateId, themeId: pick.themeId, ts: Date.now() };
+      var button = document.getElementById('confirmMark');
+      savingMark = true;
+      button.disabled = true;
+      button.textContent = 'Сохраняем…';
+      saveMark(entry, function (error) {
+        savingMark = false;
+        button.disabled = false;
+        button.textContent = 'Получить практику';
+        if (error) { showNotice(error); return; }
+        todayEntry = entry;
+        entries.push(entry);
+        sendEvent(entry.stateId, entry.themeId);
+        showMarkResult();
+      });
+    }
+
+    function showMarkResult() {
+      var sp = (DATA.statePractices && DATA.statePractices[pick.stateId]) || null;
+      var st = byId(DATA.states, pick.stateId);
+      document.getElementById('resEmo').textContent = st ? st.emoji : '🌿';
+      document.getElementById('resTitle').textContent = sp ? sp.title : 'Практика';
+      document.getElementById('resText').textContent = sp ? sp.text : 'Побудь с собой несколько минут.';
+      var brs = (DATA.stateBreath && DATA.stateBreath[pick.stateId]) || null;
+      var brName = document.getElementById('resBreathName');
+      if (brs && brs.length) {
+        var bcnt = 0;
+        for (var _bi = 0; _bi < entries.length; _bi++) { if (entries[_bi].stateId === pick.stateId) bcnt++; }
+        var bidx = (bcnt - 1) % brs.length; if (bidx < 0) bidx = 0;
+        var br = brs[bidx];
+        if (brName) brName.textContent = br.title ? ' · ' + br.title : '';
+        document.getElementById('resBreath').textContent = br.text || '';
+      } else {
+        if (brName) brName.textContent = '';
+        document.getElementById('resBreath').textContent =
+          (DATA.app && DATA.app.breathText) || 'Сейчас остановись и сделай вдох на 5 счётов и выдох на 8. И ещё два раза.';
+      }
+      var sa = (DATA.stateAffirmations && DATA.stateAffirmations[pick.stateId]) || null;
+      var affs = (sa && sa.length) ? sa : (DATA.breathAffirmations || []);
+      document.getElementById('resAff').textContent = affs.length ? affs[Math.floor(Math.random() * affs.length)] : '';
+      go('result');
+      haptic();
+    }
+
+    function today() {
+      var d = new Date();
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+
+    // ---------- Итог дня (открывается вечером) ----------
+    function openDaySummary() {
+      var te = todayEntries();
+      var dayEl = document.getElementById('daySummary');
+      var dlock = document.getElementById('dayLock');
+      var DAY_HOUR = (DATA.app && DATA.app.dayHour) ? DATA.app.dayHour : 20;
+      var hour = new Date().getHours();
+      var unlocked = isDemo || hour >= DAY_HOUR;
+
+      if (te.length === 0) {
+        dlock.classList.add('hidden');
+        dayEl.classList.remove('hidden');
+        dayEl.innerHTML = 'Сегодня ты ещё не отмечалась. Отметь состояние — и вечером здесь появится итог дня.';
+      } else if (!unlocked) {
+        dayEl.classList.add('hidden');
+        dlock.classList.remove('hidden');
+        document.getElementById('dayLockText').textContent =
+          'Отмечай состояния в течение дня — уже ' + te.length + ' ' + plural(te.length, ['отметка', 'отметки', 'отметок']) +
+          '. Итог дня откроется вечером, после ' + DAY_HOUR + ':00.';
+      } else {
+        dlock.classList.add('hidden');
+        dayEl.classList.remove('hidden');
+        var dstat = statOf(te);
+        var dSt = dstat.domId ? byId(DATA.states, dstat.domId) : null;
+        var dTh = dstat.hotId ? byId(DATA.themes, dstat.hotId) : null;
+        var lst = te.map(function (e) { var s = byId(DATA.states, e.stateId); return s ? s.emoji : '·'; }).join(' ');
+        dayEl.innerHTML = 'Сегодня ты отмечалась <b>' + te.length + ' ' + plural(te.length, ['раз', 'раза', 'раз']) + '</b>: ' + lst +
+          '<br>Чаще всего — <b>' + (dSt ? dSt.emoji + ' ' + esc(dSt.label) : '—') +
+          '</b>, больше всего напряжения — <b>' + (dTh ? dTh.emoji + ' ' + esc(dTh.label) : '—') + '</b>.';
+      }
+
+      // Настройка на ночь — показываем вечером (когда итог открыт), одна на день
+      var rc = document.getElementById('dayRitualCard');
+      var nr = DATA.nightRituals || [];
+      if (unlocked && nr.length) {
+        var p = today().split('-');
+        var dnum = Math.floor(Date.UTC(+p[0], +p[1] - 1, +p[2]) / 86400000);
+        document.getElementById('dayRitual').textContent = nr[((dnum % nr.length) + nr.length) % nr.length];
+        rc.classList.remove('hidden');
+      } else {
+        rc.classList.add('hidden');
+      }
+
+      go('day');
+    }
+
+    // ---------- Итог недели (разбор темы раз в 7 дней) ----------
+    function openWeekSummary() {
+      var entries = weekEntries();
+
+      // Неделя: преобладающее состояние и самая напряжённая тема
+      var wstat = statOf(entries);
+      var domSt = wstat.domId ? byId(DATA.states, wstat.domId) : null;
+      document.getElementById('domEmo').textContent = domSt ? domSt.emoji : '—';
+      document.getElementById('domState').textContent = domSt ? domSt.label : '—';
+      document.getElementById('cntBig').textContent = entries.length;
+
+      var hotId = wstat.hotId;
+      var hotTh = hotId ? byId(DATA.themes, hotId) : null;
+
+      // Недельный разбор открывается раз в 7 дней
+      var block = document.getElementById('razborBlock');
+      var lock = document.getElementById('razborLock');
+      var first = firstEntryDate();
+      var t0 = today();
+      var ref = lastRazborDate || first;
+      var shownToday = (lastRazborDate === t0);
+      var unlocked = false;
+      if (first) unlocked = shownToday || (daysDiff(t0, ref) >= WEEK_DAYS);
+      if (isDemo) unlocked = true; // в демо-режиме показываем разбор для предпросмотра
+
+      if (unlocked && hotId) {
+        var content = shownToday ? currentThemeContent(hotId) : pickThemeContent(hotId);
+        if (!shownToday && !isDemo) { lastRazborDate = t0; persistRazbor(); }
+        document.getElementById('hotTheme').textContent = hotTh ? (hotTh.emoji + ' ' + hotTh.label) : '—';
+        document.getElementById('hotAff').textContent = content ? content.affirmation : '';
+        document.getElementById('hotInsight').textContent = content ? (content.insight || '') : '';
+        document.getElementById('hotPractice').textContent = content ? content.practice : '';
+        document.getElementById('hotExercise').textContent = content ? content.exercise : '';
+        block.classList.remove('hidden');
+        lock.classList.add('hidden');
+      } else {
+        block.classList.add('hidden');
+        lock.classList.remove('hidden');
+        var lt = document.getElementById('razborLockText');
+        if (!first) {
+          lt.textContent = 'Сделай первую отметку — и через неделю ежедневных отметок откроется твой разбор темы.';
+        } else {
+          var remain = Math.max(1, WEEK_DAYS - daysDiff(t0, ref));
+          lt.textContent = 'Отмечайся каждый день. Разбор темы недели откроется через ' + remain + ' ' + plural(remain, ['день', 'дня', 'дней']) + '.';
+        }
+      }
+
+      // Оффер под горячую тему недели
+      var to = (DATA && DATA.themeOffers) || {};
+      var off = hotId ? (to[hotId] || to.default) : null;
+      var offCard = document.getElementById('themeOfferCard');
+      if (offCard) {
+        if (off) {
+          document.getElementById('themeOfferBody').innerHTML =
+            '<div class="q-title" style="margin-bottom:6px">' + esc(off.title) + '</div>' +
+            '<p class="q-sub" style="margin-bottom:14px">' + esc(off.text) + '</p>' +
+            '<a class="btn btn-primary" href="' + esc(off.url) + '" target="_blank" onclick="return openLink(\'' + esc(off.url) + '\')">' +
+            esc(off.cta || 'Подробнее') + '</a>';
+          offCard.classList.remove('hidden');
+        } else {
+          offCard.classList.add('hidden');
+        }
+      }
+
+      // Слова недели — то, что пользователь записал за последние 7 дней
+      var wrap = document.getElementById('weekWords');
+      if (wrap) {
+        var wd = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+        var now = new Date();
+        var out = '', any = false;
+        for (var i = 6; i >= 0; i--) {
+          var dd = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+          var rec = wordData[fmtDate(dd)];
+          if (rec && rec.word) {
+            any = true;
+            out += '<div class="ww-row' + (i === 0 ? ' ww-today' : '') + '"><span class="ww-day">' +
+                   wd[dd.getDay()] + '</span><span class="ww-word">' + esc(rec.word) + '</span></div>';
+          }
+        }
+        wrap.innerHTML = any ? out : '<div class="ww-empty">Здесь соберутся слова, которые ты запишешь в «Слове дня» за неделю.</div>';
+      }
+
+      go('week');
+    }
+
+    // ---------- Внешние ссылки через Telegram ----------
+    function openLink(url) {
+      if (tg && tg.openTelegramLink && url.indexOf('t.me') !== -1) { tg.openTelegramLink(url); return false; }
+      if (tg && tg.openLink) { tg.openLink(url); return false; }
+      return true;
+    }
+    function haptic() { try { if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success'); } catch (e) {} }
+
+    // ---------- Подсказка от пространства ----------
+    var lastHintIdx = -1;
+    function showHint() {
+      var hints = (DATA && DATA.hints) || [];
+      if (!hints.length) return;
+      var i = Math.floor(Math.random() * hints.length);
+      if (hints.length > 1 && i === lastHintIdx) i = (i + 1) % hints.length; // не повторять подряд
+      lastHintIdx = i;
+      var h = hints[i];
+      var text = (typeof h === 'string') ? h : (h.text || '');
+      var src = (typeof h === 'string') ? '' : (h.source || '');
+      document.getElementById('hintText').textContent = text;
+      document.getElementById('hintSource').textContent = src ? '— ' + src : '';
+      go('hint');
+      try { if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
+    }
+
+    // ---------- Слово / мысль дня (пишет пользователь) ----------
+    function openWord() {
+      var cur = wordData[today()] || null;
+      document.getElementById('wordInput').value = cur ? (cur.word || '') : '';
+      document.getElementById('wordNoteInput').value = cur ? (cur.note || '') : '';
+      document.getElementById('wordSaved').classList.add('hidden');
+      go('word');
+      setTimeout(function () { try { document.getElementById('wordInput').focus(); } catch (e) {} }, 200);
+    }
+    function saveWord() {
+      var w = document.getElementById('wordInput').value.trim();
+      var note = document.getElementById('wordNoteInput').value.trim();
+      if (!w) { try { document.getElementById('wordInput').focus(); } catch (e) {} return; }
+      wordData[today()] = { word: w, note: note };
+      persistWords();
+      haptic();
+      updateWordHome();
+      document.getElementById('wordSaved').classList.remove('hidden');
+      setTimeout(function () { go('home'); }, 650);
+    }
+    function updateWordHome() {
+      var el = document.getElementById('wordHomeTitle');
+      if (!el) return;
+      var cur = wordData[today()];
+      el.textContent = (cur && cur.word) ? ('Сегодня: ' + cur.word) : 'Твоё слово на сегодня';
+    }
+
+    // ---------- Молитва (утро / вечер) ----------
+    var prayerIdx = 0;
+    var prayerSet = 'morning';
+    function prayerList() {
+      return (prayerSet === 'evening') ? ((DATA && DATA.eveningPrayers) || []) : ((DATA && DATA.morningPrayers) || []);
+    }
+    function openPrayer(kind) {
+      prayerSet = (kind === 'evening') ? 'evening' : 'morning';
+      prayerIdx = 0;
+      document.getElementById('prayerHead').textContent = prayerSet === 'evening' ? 'Вечерняя молитва' : 'Утренняя молитва';
+      document.getElementById('prayerMark').textContent = prayerSet === 'evening' ? '🌙' : '🙏';
+      renderPrayer();
+      go('prayer');
+    }
+    function switchPrayer() {
+      var pr = prayerList();
+      if (pr.length < 2) return;
+      prayerIdx = (prayerIdx + 1) % pr.length;
+      renderPrayer();
+    }
+    function renderPrayer() {
+      var pr = prayerList();
+      if (!pr.length) return;
+      var p = pr[prayerIdx] || pr[0];
+      document.getElementById('prayerTitle').textContent = p.title || '';
+      var html = String(p.text || '').split('\n\n').map(function (par) {
+        var t = par.trim();
+        if (t === '✦' || t === '* * *' || t === '···') return '<p class="prayer-div">✦</p>';
+        return '<p>' + esc(par).replace(/\n/g, '<br>') + '</p>';
+      }).join('');
+      document.getElementById('prayerText').innerHTML = html;
+      window.scrollTo(0, 0);
+    }
+
+    // ---------- Раскрытие блока «Продолжить путь» ----------
+    function toggleOffers() {
+      var w = document.getElementById('offers');
+      var c = document.getElementById('offersChevron');
+      var open = w.classList.toggle('open');
+      c.classList.toggle('open', open);
+      try { if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged(); } catch (e) {}
+    }
+
+    // ---------- Старт ----------
+    loadData();
+</script>
+<!-- GoatCounter: считаем ТОЛЬКО реальные открытия живым человеком внутри Telegram.
+     Две метрики:
+       /app  — каждое реальное открытие приложения (активность, «сколько всего заходов»);
+       /user — каждый человек ровно один раз за всю жизнь («сколько уникальных людей»).
+     Превью-боты Телеграма и заходы из обычного браузера в счёт не идут. -->
+</body>
+</html>
